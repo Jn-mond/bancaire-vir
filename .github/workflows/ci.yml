@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  construire-et-tester:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer GnuCOBOL
+        run: sudo apt-get update && sudo apt-get install -y gnucobol3
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Installer les outils de test
+        run: pip install -r requirements-dev.txt
+
+      - name: Vérifier que la table IBAN générée est à jour
+        run: |
+          python tools/gen_table_iban.py > /tmp/VIRIBTB.cpy
+          diff -u src/copy/VIRIBTB.cpy /tmp/VIRIBTB.cpy
+
+      - name: Compiler (dialecte IBM strict, zéro avertissement COBOL)
+        run: make all
+
+      - name: Tests unitaires COBOL
+        run: make test-cobol
+
+      - name: Tests de propriétés (Hypothesis)
+        run: make test-prop
+
+      - name: Scénarios Gherkin
+        run: make test-gherkin
+
+      - name: Matrice de traçabilité
+        run: make trace
+
+      - name: Publier la matrice
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tracabilite
+          path: docs/tracabilite.md
