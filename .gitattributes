@@ -1,0 +1,6 @@
+# Fins de ligne LF partout : le Makefile et les scripts tournent sous Linux
+# (conteneur Docker, WSL, intégration continue), même si le dépôt est
+# extrait sous Windows.
+* text=auto eol=lf
+*.cbl text eol=lf
+*.cpy text eol=lf
