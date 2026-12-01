@@ -1,0 +1,53 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. VIRMNT.
+      *----------------------------------------------------------------*
+      * BANCAIRE-VIR - CONTROLE DU MONTANT D'UN VIREMENT
+      * REGLE   : RG-06
+      * SOURCES : EPC125-05 SCT RULEBOOK 2025, AT-T002
+      *           EPC132-08 C2PSP IG 2025, INSTRUCTED AMOUNT :
+      *           DE 0.01 A 999999999.99 EUR, 2 DECIMALES AU PLUS
+      *           LISTE ISO 20022 EXTERNALSTATUSREASON1CODE (AM01, AM02)
+      *
+      * LA ZONE 9(9)V99 PORTE EXACTEMENT LE MAXIMUM DU RULEBOOK.
+      * CE QU'ELLE NE PEUT PAS PORTER (DEPASSEMENT, DECIMALES EN TROP)
+      * EST SIGNALE PAR L'ADAPTATEUR D'ENTREE DANS VMT-INDIC.
+      * LE TEST NUMERIC PRECEDE TOUT CALCUL : UNE ZONE CORROMPUE EST
+      * REJETEE PROPREMENT AU LIEU DE PROVOQUER UN ABEND S0C7.
+      *----------------------------------------------------------------*
+       DATA DIVISION.
+       LINKAGE SECTION.
+       COPY VIRMNTL.
+       PROCEDURE DIVISION USING VMT-PARMS.
+       0000-PRINCIPAL.
+           PERFORM 0100-CONTROLER-MONTANT
+           GOBACK.
+
+       0100-CONTROLER-MONTANT.
+           MOVE 00     TO VMT-RC
+           MOVE SPACES TO VMT-CODE-ISO
+           MOVE SPACES TO VMT-LIBELLE
+           EVALUATE TRUE
+              WHEN VMT-INDIC NOT = SPACE AND NOT = 'D' AND NOT = 'O'
+                 MOVE 35     TO VMT-RC
+                 MOVE 'FF01' TO VMT-CODE-ISO
+                 MOVE 'INDICATEUR DE MONTANT INCONNU' TO VMT-LIBELLE
+              WHEN VMT-INDIC = 'D'
+                 MOVE 33     TO VMT-RC
+                 MOVE 'FF01' TO VMT-CODE-ISO
+                 MOVE 'PLUS DE DEUX DECIMALES' TO VMT-LIBELLE
+              WHEN VMT-INDIC = 'O'
+                 MOVE 32     TO VMT-RC
+                 MOVE 'AM02' TO VMT-CODE-ISO
+                 MOVE 'MONTANT SUPERIEUR AU MAXIMUM SCT'
+                   TO VMT-LIBELLE
+              WHEN VMT-MONTANT IS NOT NUMERIC
+                 MOVE 34     TO VMT-RC
+                 MOVE 'FF01' TO VMT-CODE-ISO
+                 MOVE 'ZONE MONTANT NON NUMERIQUE' TO VMT-LIBELLE
+              WHEN VMT-MONTANT = ZERO
+                 MOVE 31     TO VMT-RC
+                 MOVE 'AM01' TO VMT-CODE-ISO
+                 MOVE 'MONTANT NUL' TO VMT-LIBELLE
+              WHEN OTHER
+                 CONTINUE
+           END-EVALUATE.

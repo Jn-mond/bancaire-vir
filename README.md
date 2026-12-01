@@ -9,7 +9,7 @@ La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remi
 | Lot | Contenu | État |
 | --- | --- | --- |
 | 0 | Dossier de spécifications (21 règles sourcées) | Rédigé, à valider |
-| 1 | Socle, contrôles unitaires | En cours : contrôle IBAN livré |
+| 1 | Socle, contrôles unitaires | Terminé : IBAN, BIC, montant, jeu de caractères |
 | 2 | Adaptateur d'entrée pain.001 | À faire |
 | 3 | Moteur COBOL VIRCTL et VIRIMP | À faire |
 | 4 | Sorties pain.002 et pacs.008 | À faire |
@@ -25,9 +25,10 @@ La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remi
 ## Arborescence
 
 ```
-src/cobol/        programmes COBOL (VIRIBAN : contrôle IBAN)
-src/copy/         copybooks (VIRIBANL : paramètres, VIRIBTB : table IBAN générée)
-tests/cobol/      tests unitaires COBOL (VIRIBUT) et pilote de test (VIRIBTD)
+src/cobol/        sous-programmes de contrôle : VIRIBAN (IBAN), VIRBIC (BIC),
+                  VIRMNT (montant), VIRCAR (jeu de caractères)
+src/copy/         copybooks : paramètres d'appel (suffixe L), table IBAN générée (VIRIBTB)
+tests/cobol/      tests unitaires COBOL (suffixe UT) et pilote de test commun (VIRPILOT)
 tests/python/     tests de propriétés (Hypothesis)
 specs/            règles (regles.csv) et scénarios Gherkin
 tools/            génération de la table IBAN, matrice de traçabilité

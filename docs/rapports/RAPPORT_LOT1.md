@@ -1,43 +1,59 @@
-# Rapport de tests — Lot 1, premier incrément (module VIRIBAN)
+# Rapport de tests — Lot 1 : socle et contrôles unitaires
 
-- Date d'exécution : 01/12/2026
-- Environnement : Ubuntu 24.04, GnuCOBOL 3.1.2 (`-std=ibm-strict -Wall`), Python 3.13
-- Statut du lot 1 : en cours. Livré : RG-07 ; en cours : RG-08 (volet format fait, compte tenu par la banque au lot 3). Restent RG-06, RG-10, RG-12.
+- Dernière exécution : 02/12/2026
+- Environnement de construction : Ubuntu 24.04, GnuCOBOL 3.1.2 (`-std=ibm-strict -Wall`), Python 3.13
+- Statut du lot : **terminé**. Règles livrées : RG-06, RG-07, RG-10, RG-12. RG-08 reste « en cours » : le volet format est livré, la vérification que le compte est tenu par la banque relève du lot 3.
 
-## Exécution sur le poste de Breda
+## Modules livrés
 
-Le 02/12/2026, `make ci` a été lancé sur le poste Windows de Breda. Résultat identique à celui de l'environnement de construction : tests unitaires COBOL réussis (sinon `make` se serait arrêté), 4 tests de propriétés réussis, 13 scénarios et 33 étapes Gherkin réussis, matrice de traçabilité sans erreur.
+| Module | Règle | Rôle | Codes de rejet |
+| --- | --- | --- | --- |
+| VIRIBAN | RG-07, RG-08 | IBAN : pays du registre, longueur, structure BBAN, clé ISO 7064 MOD 97-10 | AC01 |
+| VIRMNT | RG-06 | Montant de 0,01 à 999 999 999,99 euros, deux décimales au plus ; zone corrompue rejetée sans abend S0C7 | AM01, AM02, FF01 |
+| VIRBIC | RG-10 | BIC facultatif ; s'il est fourni, 8 ou 11 caractères au format ISO 9362 | RC01 |
+| VIRCAR | RG-12 | Jeu de caractères latin de l'EPC ; règles du « / » pour les identifiants | FF01 |
+
+Les quatre modules reçoivent leurs données par LINKAGE, n'accèdent à aucun fichier, et compilent sans avertissement en dialecte IBM strict.
 
 ## Cycle TDD suivi
 
-| Étape | Ce qui a été fait | Résultat |
+| Incrément | Rouge (squelette, tests écrits d'abord) | Vert |
 | --- | --- | --- |
-| Rouge | 17 cas écrits dans `tests/cobol/VIRIBUT.cbl` contre un squelette de VIRIBAN qui ne contrôle rien | 0 réussi, 17 échecs |
-| Vert | Écriture des contrôles : longueur utile, pays, longueur du pays, chiffres de contrôle, structure BBAN, clé MOD 97-10 | 17 réussis, 0 échec |
-| Remanier | Suppression d'un calcul signalé par le compilateur (`-Warithmetic-osvs`), règle `.DELETE_ON_ERROR` dans le Makefile | 17 réussis, zéro avertissement COBOL |
+| VIRIBAN (01/12/2026) | 0 réussi sur 17 | 17 sur 17 |
+| VIRMNT (02/12/2026) | 0 réussi sur 10 | 10 sur 10 |
+| VIRBIC (02/12/2026) | 0 réussi sur 13 | 13 sur 13 |
+| VIRCAR (02/12/2026) | 0 réussi sur 15 | 15 sur 15, après correction d'un libellé de 41 caractères signalé par le compilateur (`-Wtruncate`) |
 
 ## Résultats
 
 | Famille | Outil | Résultat |
 | --- | --- | --- |
-| Tests unitaires COBOL | `build/VIRIBUT` | 17 cas réussis sur 17 |
-| Tests de propriétés | pytest 9.1 + Hypothesis | 4 tests réussis ; jusqu'à 300 exemples générés par propriété |
-| Scénarios Gherkin | behave 1.3, en français | 13 scénarios et 33 étapes réussis |
-| Traçabilité | `tools/tracabilite.py` | 21 règles au référentiel ; RG-07 et RG-08 couvertes par les trois familles |
+| Tests unitaires COBOL | VIRIBUT, VIRMNUT, VIRBCUT, VIRCRUT | 55 cas réussis sur 55 |
+| Tests de propriétés | pytest 9.1 + Hypothesis | 9 tests réussis, stables sur plusieurs graines aléatoires |
+| Scénarios Gherkin | behave 1.3, en français | 4 fonctionnalités, 37 scénarios, 81 étapes réussis |
+| Traçabilité | `tools/tracabilite.py` | 21 règles au référentiel, 4 livrées, aucune règle livrée sans test |
 
-## Propriétés vérifiées
+## Exécution sur le poste de Breda
 
-1. Tout IBAN construit selon le registre de son pays, avec une clé MOD 97-10 juste, est accepté par VIRIBAN et par la bibliothèque de référence schwifty.
-2. Toute substitution d'un seul caractère dans un IBAN valide est rejetée avec le code AC01.
-3. Sur des chaînes quelconques, VIRIBAN et schwifty rendent le même verdict, sauf pour les espaces, que schwifty retire et que VIRIBAN refuse (format électronique exigé).
+Le 02/12/2026, la chaîne de tests du premier incrément (VIRIBAN) a tourné sur le poste Windows de Breda, par Docker. Résultat identique à l'environnement de construction. Le Dockerfile est donc vérifié. Le lot complet est à relancer de la même façon.
 
-## Décisions prises pendant l'incrément
+## Ce que les tests de propriétés ont appris
 
-- Les minuscules sont admises dans les segments de type `c` du BBAN, comme le permet le motif du schéma ISO 20022 ; la clé est calculée après passage en majuscules. Le code pays doit être en majuscules.
-- Un IBAN dont les chiffres de contrôle valent 00 est refusé par le calcul de clé (reste différent de 1).
+Hypothesis a produit un contre-exemple à une propriété mal posée : « toute substitution d'un caractère dans un IBAN valide est détectée ». En remplaçant « 0 » par « Z » dans `IT83A0000000000000000000000`, on obtient `IT83A0000000000Z00000000000`, dont la clé est juste aussi. VIRIBAN et la bibliothèque de référence l'acceptent tous deux.
 
-## Écarts et points non vérifiés
+Explication : ISO 7064 MOD 97-10 détecte toute substitution d'un chiffre par un chiffre ou d'une lettre par une lettre. Une lettre valant deux chiffres dans le calcul, la garantie ne s'étend pas au remplacement d'un chiffre par une lettre. La propriété a été corrigée et le contre-exemple est gardé comme test de non-régression. Conséquence métier : un IBAN valide n'est pas forcément l'IBAN voulu par le client. C'est le rôle de la vérification du bénéficiaire (règlement (UE) 2024/886), hors périmètre de ce lot.
 
-- La construction Docker et le workflow GitHub Actions sont écrits mais n'ont pas encore tourné : l'environnement de construction n'avait pas accès à Docker Hub. Premier passage à vérifier lors du premier envoi sur GitHub.
-- cobol-check (Open Mainframe Project), prévu au dossier pour les tests unitaires, n'a pas pu être exécuté dans l'environnement de construction. Les tests unitaires tournent avec un programme de test COBOL natif (VIRIBUT). L'adoption de cobol-check reste à tester sur le poste de Breda.
+## Décisions prises pendant le lot
+
+- Minuscules admises dans les segments de type `c` du BBAN, comme le permet le motif du schéma ISO 20022 ; la clé est calculée après passage en majuscules. Code pays en majuscules obligatoire.
+- Montant à plus de deux décimales : rejet FF01. Le guide EPC interdit plus de deux décimales sans fixer de code ; choix projet, reporté dans le dossier (RG-06).
+- Un montant non numérique est rejeté avant tout calcul (FF01) : sur z/OS, le calcul provoquerait un abend S0C7.
+- BIC : contrôle de format seulement ; l'existence du BIC dans un annuaire n'est pas vérifiée.
+- Règles du « / » appliquées aux seuls identifiants (MsgId, PmtInfId, EndToEndId), comme le prévoit le guide EPC ; un motif libre peut finir par « / ».
+
+## Points non vérifiés
+
+- Workflow GitHub Actions : écrit, pas encore exécuté (premier envoi sur GitHub à faire).
+- cobol-check : non exécuté dans l'environnement de construction ; les tests unitaires tournent avec des programmes de test COBOL natifs.
 - Compilation sous Visual COBOL : à faire sur le poste de Breda.
+- Table IBAN : à confronter une fois à la release du registre SWIFT en vigueur (point R5).

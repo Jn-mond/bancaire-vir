@@ -4,13 +4,13 @@ RG-02;MsgId unique pour le client sur 30 jours;3;a_faire
 RG-03;NbOfTxs et CtrlSum cohérents avec le lot;3;a_faire
 RG-04;PmtMtd TRF, SvcLvl SEPA, ChrgBr SLEV;3;a_faire
 RG-05;Devise EUR uniquement;3;a_faire
-RG-06;Montant de 0,01 à 999 999 999,99 euros, deux décimales;1;a_faire
+RG-06;Montant de 0,01 à 999 999 999,99 euros, deux décimales au plus;1;livree
 RG-07;IBAN du bénéficiaire valide (registre, structure, clé MOD 97-10);1;livree
 RG-08;IBAN du donneur d'ordre valide et tenu par la banque;1-3;en_cours
 RG-09;Compte du donneur d'ordre ouvert et non bloqué;3;a_faire
-RG-10;BIC de 8 ou 11 caractères au format ISO 9362;1;a_faire
+RG-10;BIC de 8 ou 11 caractères au format ISO 9362;1;livree
 RG-11;Noms présents, 70 caractères au plus;3;a_faire
-RG-12;Jeu de caractères latin et règles du caractère /;1;a_faire
+RG-12;Jeu de caractères latin et règles du caractère /;1;livree
 RG-13;EndToEndId et motif non structuré;3;a_faire
 RG-14;Pas de doublon de transaction sur 30 jours;3;a_faire
 RG-15;Provision suffisante;3;a_faire

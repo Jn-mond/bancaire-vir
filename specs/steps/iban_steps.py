@@ -6,7 +6,7 @@ from pathlib import Path
 from behave import then, when
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "python"))
-from pilote_viriban import controler  # noqa: E402
+from pilote import controler  # noqa: E402
 
 
 @when("le virement est destiné à l'IBAN \"{iban}\"")

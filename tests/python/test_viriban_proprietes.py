@@ -18,7 +18,7 @@ from hypothesis import strategies as st
 from schwifty import IBAN
 from schwifty.exceptions import SchwiftyException
 
-from pilote_viriban import RACINE, controler
+from pilote import RACINE, controler
 
 pytestmark = pytest.mark.regle("RG-07", "RG-08")
 
@@ -79,7 +79,35 @@ def test_tout_iban_construit_selon_le_registre_est_accepte(ibans):
 
 @settings(max_examples=300, deadline=None)
 @given(iban_valide(), st.data())
-def test_toute_substitution_d_un_caractere_est_rejetee(iban, data):
+def test_substitution_chiffre_par_chiffre_ou_lettre_par_lettre_rejetee(iban, data):
+    """ISO 7064 MOD 97-10 détecte toute substitution d'un caractère par un
+    caractère de même nature. Une lettre valant deux chiffres dans le calcul,
+    la garantie ne vaut pas pour une lettre remplaçant un chiffre (ou
+    l'inverse) : voir le test suivant."""
+    position = data.draw(st.integers(min_value=0, max_value=len(iban) - 1))
+    alphabet = string.digits if iban[position].isdigit() else string.ascii_uppercase
+    remplacant = data.draw(st.sampled_from(alphabet).filter(lambda c: c != iban[position]))
+    altere = iban[:position] + remplacant + iban[position + 1 :]
+    [resultat] = controler([altere])
+    assert not resultat.valide, altere
+    assert resultat.code_iso == "AC01"
+    assert not schwifty_valide(altere)
+
+
+def test_limite_de_la_cle_lettre_a_la_place_d_un_chiffre():
+    """Contre-exemple trouvé par Hypothesis le 02/12/2026 : remplacer « 0 »
+    par « Z » dans un IBAN italien valide donne un autre IBAN à clé juste.
+    VIRIBAN et l'oracle l'acceptent tous deux : c'est une limite de
+    l'algorithme, pas du programme. Le contrôle ne prouve pas que l'IBAN
+    est celui que le client voulait saisir."""
+    origine, altere = "IT83A0000000000000000000000", "IT83A0000000000Z00000000000"
+    assert [r.valide for r in controler([origine, altere])] == [True, True]
+    assert schwifty_valide(origine) and schwifty_valide(altere)
+
+
+@settings(max_examples=300, deadline=None)
+@given(iban_valide(), st.data())
+def test_toute_substitution_donne_le_meme_verdict_que_l_oracle(iban, data):
     position = data.draw(st.integers(min_value=0, max_value=len(iban) - 1))
     remplacant = data.draw(
         st.sampled_from(string.ascii_uppercase + string.digits).filter(
@@ -88,9 +116,7 @@ def test_toute_substitution_d_un_caractere_est_rejetee(iban, data):
     )
     altere = iban[:position] + remplacant + iban[position + 1 :]
     [resultat] = controler([altere])
-    assert not resultat.valide, altere
-    assert resultat.code_iso == "AC01"
-    assert schwifty_valide(altere) == resultat.valide
+    assert resultat.valide == schwifty_valide(altere), altere
 
 
 @settings(max_examples=200, deadline=None)

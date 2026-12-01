@@ -12,8 +12,11 @@ COBC      ?= cobc
 # sous-jacent sont affichés sans bloquer.
 COBFLAGS  ?= -std=ibm-strict -Wall -I src/copy
 BUILD     := build
-MODULES   := $(BUILD)/VIRIBAN.so
-TESTPGMS  := $(BUILD)/VIRIBUT $(BUILD)/VIRIBTD
+# Tout source de src/cobol est un sous-programme ; tout source de
+# tests/cobol est un programme de test (suffixe UT) ou un pilote.
+MODULES   := $(patsubst src/cobol/%.cbl,$(BUILD)/%.so,$(wildcard src/cobol/*.cbl))
+TESTPGMS  := $(patsubst tests/cobol/%.cbl,$(BUILD)/%,$(wildcard tests/cobol/*.cbl))
+UTPGMS    := $(filter %UT,$(TESTPGMS))
 
 export COB_LIBRARY_PATH := $(CURDIR)/$(BUILD)
 
@@ -29,20 +32,20 @@ $(BUILD):
 
 # Sous-programmes : modules chargeables, comme une load library z/OS.
 $(BUILD)/%.so: src/cobol/%.cbl src/copy/*.cpy | $(BUILD)
-	$(COBC) -m $(COBFLAGS) -o $@ $< 2> $(BUILD)/$*.log; status=$$?; \
+	@echo "cobc -m $<"; $(COBC) -m $(COBFLAGS) -o $@ $< 2> $(BUILD)/$*.log; status=$$?; \
 	cat $(BUILD)/$*.log; \
 	if [ $$status -ne 0 ] || grep -Eq "^(src|tests)/.*: (warning|error)" $(BUILD)/$*.log; then echo "Compilation $* : erreur ou avertissement COBOL"; exit 1; fi
 
 # Programmes de test : exécutables autonomes.
 $(BUILD)/%: tests/cobol/%.cbl src/copy/*.cpy | $(BUILD)
-	$(COBC) -x $(COBFLAGS) -o $@ $< 2> $(BUILD)/$*.log; status=$$?; \
+	@echo "cobc -x $<"; $(COBC) -x $(COBFLAGS) -o $@ $< 2> $(BUILD)/$*.log; status=$$?; \
 	cat $(BUILD)/$*.log; \
 	if [ $$status -ne 0 ] || grep -Eq "^(src|tests)/.*: (warning|error)" $(BUILD)/$*.log; then echo "Compilation $* : erreur ou avertissement COBOL"; exit 1; fi
 
 test: test-cobol test-prop test-gherkin
 
 test-cobol: all
-	$(BUILD)/VIRIBUT
+	@echec=0; for p in $(UTPGMS); do $$p || echec=1; done; exit $$echec
 
 test-prop: all
 	python3 -m pytest -q tests/python
