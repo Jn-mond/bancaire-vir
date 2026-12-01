@@ -35,7 +35,7 @@ Les quatre modules reçoivent leurs données par LINKAGE, n'accèdent à aucun f
 
 ## Exécution sur le poste de Breda
 
-Le 02/12/2026, la chaîne de tests du premier incrément (VIRIBAN) a tourné sur le poste Windows de Breda, par Docker. Résultat identique à l'environnement de construction. Le Dockerfile est donc vérifié. Le lot complet est à relancer de la même façon.
+Le 02/12/2026, la chaîne de tests a tourné deux fois sur le poste Windows de Breda, par Docker : après le premier incrément (VIRIBAN), puis sur le lot complet. Le lot complet donne le même résultat que l'environnement de construction : 4 fonctionnalités, 37 scénarios et 81 étapes Gherkin réussis, matrice de traçabilité sans erreur (21 règles, 4 livrées). Les étapes précédentes de `make ci` (tests unitaires COBOL, tests de propriétés) ont réussi, sans quoi `make` se serait arrêté. Le Dockerfile est vérifié.
 
 ## Ce que les tests de propriétés ont appris
 
