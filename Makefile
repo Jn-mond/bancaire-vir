@@ -23,7 +23,7 @@ export COB_LIBRARY_PATH := $(CURDIR)/$(BUILD)
 # Un fichier produit par une règle en échec est supprimé.
 .DELETE_ON_ERROR:
 
-.PHONY: all test test-cobol test-prop test-gherkin trace ci clean table-iban
+.PHONY: all test test-cobol test-prop test-gherkin trace ci clean table-iban copybooks remise-demo
 
 all: $(MODULES) $(TESTPGMS)
 
@@ -61,6 +61,16 @@ ci: test trace
 # Régénère la table des formats IBAN à partir du registre (voir l'en-tête du script).
 table-iban:
 	python3 tools/gen_table_iban.py > src/copy/VIRIBTB.cpy
+
+# Régénère les copybooks VIRTRN et VIRREJ à partir de leur définition Python.
+copybooks:
+	PYTHONPATH=src/python python3 -m virsepa.enregistrements src/copy
+
+# Démonstration du lot 2 : génère une remise, puis la convertit.
+remise-demo: | $(BUILD)
+	PYTHONPATH=src/python python3 -m virsepa.generateur --lots 3 --tx 20 --graine 1 $(BUILD)/remise.xml
+	PYTHONPATH=src/python python3 -m virsepa.remise --xsd schemas/EPC132-08_2025_V1.0_pain.001.001.09.xsd \
+	    $(BUILD)/remise.xml $(BUILD)/VIRTRN.dat $(BUILD)/VIRREJ.dat
 
 clean:
 	rm -rf $(BUILD)

@@ -8,9 +8,9 @@ La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remi
 
 | Lot | Contenu | État |
 | --- | --- | --- |
-| 0 | Dossier de spécifications (21 règles sourcées) | Rédigé, à valider |
+| 0 | Dossier de spécifications (21 règles sourcées) | Validé (version 1.0) |
 | 1 | Socle, contrôles unitaires | Terminé : IBAN, BIC, montant, jeu de caractères |
-| 2 | Adaptateur d'entrée pain.001 | À faire |
+| 2 | Adaptateur d'entrée pain.001 | Terminé : schéma EPC, nombre et total déclarés, conversion en VIRTRN |
 | 3 | Moteur COBOL VIRCTL et VIRIMP | À faire |
 | 4 | Sorties pain.002 et pacs.008 | À faire |
 | 5 | Documentation et publication | À faire |
@@ -27,8 +27,11 @@ La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remi
 ```
 src/cobol/        sous-programmes de contrôle : VIRIBAN (IBAN), VIRBIC (BIC),
                   VIRMNT (montant), VIRCAR (jeu de caractères)
-src/copy/         copybooks : paramètres d'appel (suffixe L), table IBAN générée (VIRIBTB)
-tests/cobol/      tests unitaires COBOL (suffixe UT) et pilote de test commun (VIRPILOT)
+src/copy/         copybooks : paramètres d'appel (suffixe L), table IBAN (VIRIBTB),
+                  enregistrements VIRTRN et VIRREJ, tous trois générés
+src/python/       adaptateurs ISO 20022 (paquet virsepa) et générateur de remises
+schemas/          schémas XSD de l'EPC utilisés (voir SOURCE.md)
+tests/cobol/      tests unitaires COBOL (suffixe UT), pilotes de test (VIRPILOT, VIRLECTD)
 tests/python/     tests de propriétés (Hypothesis)
 specs/            règles (regles.csv) et scénarios Gherkin
 tools/            génération de la table IBAN, matrice de traçabilité
@@ -56,6 +59,17 @@ docker run --rm bancaire-vir
 ```
 
 Prérequis hors conteneur : GnuCOBOL 3.x (`cobc`), Python 3.12 ou plus, make.
+
+## Démonstration de l'adaptateur d'entrée
+
+Sous WSL ou dans le conteneur, depuis la racine du dépôt :
+
+```bash
+cd /mnt/c/Dev/VirementSepa
+make remise-demo
+```
+
+La commande génère une remise synthétique de 3 lots et 60 virements (`build/remise.xml`), la valide contre le schéma de l'EPC et la convertit en 60 enregistrements de 600 octets (`build/VIRTRN.dat`).
 
 ## Références
 

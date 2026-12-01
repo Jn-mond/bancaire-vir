@@ -1,0 +1,60 @@
+"""Dispositions des enregistrements VIRTRN et VIRREJ.
+
+La disposition est définie une seule fois, en Python
+(src/python/virsepa/enregistrements.py). Les copybooks COBOL en sont
+générés : ces tests vérifient les positions publiées dans le dossier de
+spécifications (section 7) et l'égalité avec les copybooks versionnés.
+"""
+
+from decimal import Decimal
+
+from conftest import RACINE
+from virsepa import enregistrements as e
+
+POSITIONS_DOSSIER = {
+    "TRN-MSG-ID": (1, 35), "TRN-PMTINF-ID": (36, 70), "TRN-SEQ": (71, 77),
+    "TRN-PMT-MTD": (78, 80), "TRN-SVC-LVL": (81, 84), "TRN-CHRG-BR": (85, 88),
+    "TRN-REQ-DATE": (89, 96), "TRN-DBTR-NAME": (97, 166), "TRN-DBTR-ADR-TYP": (167, 167),
+    "TRN-DBTR-TOWN": (168, 202), "TRN-DBTR-CTRY": (203, 204), "TRN-DBTR-IBAN": (205, 238),
+    "TRN-DBTR-BIC": (239, 249), "TRN-E2E-ID": (250, 284), "TRN-CCY": (285, 287),
+    "TRN-AMOUNT": (288, 298), "TRN-CDTR-BIC": (299, 309), "TRN-CDTR-NAME": (310, 379),
+    "TRN-CDTR-ADR-TYP": (380, 380), "TRN-CDTR-TOWN": (381, 415), "TRN-CDTR-CTRY": (416, 417),
+    "TRN-CDTR-IBAN": (418, 451), "TRN-RMT-USTRD": (452, 591), "TRN-RMT-COUNT": (592, 593),
+    "TRN-AMT-FLAG": (594, 594), "TRN-NOM-FLAG": (595, 595),
+}
+
+
+def test_virtrn_fait_600_octets_aux_positions_du_dossier():
+    assert e.longueur(e.VIRTRN) == 600
+    positions = e.positions(e.VIRTRN)
+    for nom, attendu in POSITIONS_DOSSIER.items():
+        assert positions[nom] == attendu, nom
+
+
+def test_virrej_fait_150_octets():
+    assert e.longueur(e.VIRREJ) == 150
+
+
+def test_ecriture_puis_lecture_restitue_les_valeurs():
+    valeurs = {"TRN-MSG-ID": "VIR-2026-12-000001", "TRN-SEQ": 42,
+               "TRN-AMOUNT": Decimal("1250.50"), "TRN-CDTR-NAME": "SARL LES ATELIERS DU CANAL"}
+    octets = e.ecrire(e.VIRTRN, valeurs)
+    assert len(octets) == 600
+    relu = e.lire(e.VIRTRN, octets)
+    assert relu["TRN-MSG-ID"] == "VIR-2026-12-000001"
+    assert relu["TRN-SEQ"] == 42
+    assert relu["TRN-AMOUNT"] == Decimal("1250.50")
+    assert relu["TRN-CDTR-NAME"] == "SARL LES ATELIERS DU CANAL"
+    assert octets[287:298] == b"00000125050"
+
+
+def test_caractere_hors_latin1_remplace_par_un_octet_hors_jeu_epc():
+    octets = e.ecrire(e.VIRTRN, {"TRN-CDTR-NAME": "Café Žižek"})
+    nom = octets[309:379]
+    assert nom.startswith(b"Caf\xe9 \x1ai\x1aek")
+
+
+def test_copybooks_versionnes_egaux_a_la_generation():
+    for nom, dispo in (("VIRTRN", e.VIRTRN), ("VIRREJ", e.VIRREJ)):
+        versionne = (RACINE / f"src/copy/{nom}.cpy").read_text()
+        assert versionne == e.copybook(nom, dispo), nom

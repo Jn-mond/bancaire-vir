@@ -1,0 +1,204 @@
+"""Adaptateur d'entrée : remise pain.001.001.09 -> enregistrements VIRTRN.
+
+Règles appliquées ici (dossier de spécifications, section 5) :
+  RG-01  la remise est un XML bien formé et conforme au schéma XSD de
+         l'EPC (EPC132-08 2025) ; sinon tout le fichier est rejeté (FF01) ;
+  RG-03  le nombre (NbOfTxs) et le total (CtrlSum) déclarés égalent le
+         contenu : au niveau du lot, le lot est rejeté ; au niveau de
+         l'en-tête de groupe, tout le fichier (AM18 nombre, AM10 total).
+Les autres règles relèvent du moteur COBOL. L'adaptateur ne décide rien
+d'autre : il transporte les données et signale ce que les zones fixes ne
+peuvent pas porter (TRN-AMT-FLAG, TRN-NOM-FLAG).
+
+Usage :
+    python -m virsepa.remise --xsd schema.xsd remise.xml VIRTRN.dat VIRREJ.dat
+Code retour : 0 aucun rejet, 4 rejets présents, 12 erreur technique.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from dataclasses import dataclass, field
+from decimal import ROUND_DOWN, Decimal
+from pathlib import Path
+
+from lxml import etree
+
+from virsepa import enregistrements as e
+
+NS = {"p": "urn:iso:std:iso:20022:tech:xsd:pain.001.001.09"}
+MONTANT_MAXI = Decimal("999999999.99")
+LONGUEUR_NOM = 70
+
+
+@dataclass
+class Rejet:
+    niveau: str  # F fichier, L lot, T transaction
+    code: str
+    regle: str
+    msg_id: str = ""
+    pmtinf_id: str = ""
+    seq: int = 0
+    e2e: str = ""
+    montant: Decimal = Decimal(0)
+    nb_tx: int = 0
+
+    def enregistrement(self) -> bytes:
+        return e.ecrire(e.VIRREJ, {
+            "REJ-MSG-ID": self.msg_id, "REJ-PMTINF-ID": self.pmtinf_id, "REJ-SEQ": self.seq,
+            "REJ-E2E-ID": self.e2e, "REJ-NIVEAU": self.niveau, "REJ-CODE-ISO": self.code,
+            "REJ-REGLE": self.regle, "REJ-MONTANT": self.montant.quantize(Decimal("0.01"), ROUND_DOWN),
+            "REJ-NB-TX": self.nb_tx,
+        })
+
+
+@dataclass
+class Conversion:
+    transactions: list[dict] = field(default_factory=list)
+    rejets: list[Rejet] = field(default_factory=list)
+
+    @property
+    def code_retour(self) -> int:
+        return 4 if self.rejets else 0
+
+
+def _texte(noeud, chemin: str) -> str:
+    valeur = noeud.findtext(chemin, default="", namespaces=NS)
+    return valeur.strip()
+
+
+def _montant(texte: str) -> tuple[Decimal, str]:
+    """Montant porté dans TRN-AMOUNT et indicateur TRN-AMT-FLAG."""
+    valeur = Decimal(texte)
+    decimales = len(texte.split(".", 1)[1]) if "." in texte else 0
+    if decimales > 2:
+        return Decimal(0), "D"
+    if valeur > MONTANT_MAXI:
+        return Decimal(0), "O"
+    return valeur, " "
+
+
+def _adresse(partie) -> tuple[str, str, str]:
+    """Type (S, H, U ou espace), ville et pays d'une adresse postale."""
+    adresse = partie.find("p:PstlAdr", NS)
+    if adresse is None:
+        return " ", "", ""
+    ville, pays = _texte(adresse, "p:TwnNm"), _texte(adresse, "p:Ctry")
+    a_lignes = adresse.find("p:AdrLine", NS) is not None
+    type_adresse = ("H" if ville else "U") if a_lignes else "S"
+    return type_adresse, ville, pays
+
+
+def _rejet_fichier(xml: bytes, code: str, regle: str) -> Conversion:
+    trouve = re.search(rb"<(?:\w+:)?MsgId>([^<]{1,35})</(?:\w+:)?MsgId>", xml)
+    msg_id = trouve.group(1).decode("utf-8", "replace").strip() if trouve else ""
+    return Conversion(rejets=[Rejet("F", code, regle, msg_id=msg_id)])
+
+
+def _controle_compte(declare_nb: str, declare_total: str, nb: int, total: Decimal) -> str | None:
+    if int(declare_nb) != nb:
+        return "AM18"
+    if Decimal(declare_total) != total:
+        return "AM10"
+    return None
+
+
+def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
+    # RG-01 : bien formé, puis conforme au schéma EPC.
+    try:
+        document = etree.fromstring(xml, etree.XMLParser(resolve_entities=False, no_network=True))
+    except etree.XMLSyntaxError:
+        return _rejet_fichier(xml, "FF01", "RG-01")
+    schema = etree.XMLSchema(etree.parse(str(chemin_xsd)))
+    if not schema.validate(document):
+        return _rejet_fichier(xml, "FF01", "RG-01")
+
+    initiation = document.find("p:CstmrCdtTrfInitn", NS)
+    msg_id = _texte(initiation, "p:GrpHdr/p:MsgId")
+    lots = initiation.findall("p:PmtInf", NS)
+    montants = {tx: Decimal(_texte(tx, "p:Amt/p:InstdAmt"))
+                for lot in lots for tx in lot.findall("p:CdtTrfTxInf", NS)}
+
+    # RG-03, en-tête de groupe : tout le fichier.
+    code = _controle_compte(_texte(initiation, "p:GrpHdr/p:NbOfTxs"),
+                            _texte(initiation, "p:GrpHdr/p:CtrlSum"),
+                            len(montants), sum(montants.values(), Decimal(0)))
+    if code:
+        return Conversion(rejets=[Rejet("F", code, "RG-03", msg_id=msg_id,
+                                        montant=sum(montants.values(), Decimal(0)),
+                                        nb_tx=len(montants))])
+
+    resultat, seq = Conversion(), 0
+    for lot in lots:
+        transactions = lot.findall("p:CdtTrfTxInf", NS)
+        pmtinf_id = _texte(lot, "p:PmtInfId")
+        total_lot = sum((montants[t] for t in transactions), Decimal(0))
+        code = _controle_compte(_texte(lot, "p:NbOfTxs"), _texte(lot, "p:CtrlSum"),
+                                len(transactions), total_lot)
+        if code:  # RG-03, lot : le lot entier, les autres lots continuent.
+            seq += len(transactions)
+            resultat.rejets.append(Rejet("L", code, "RG-03", msg_id=msg_id, pmtinf_id=pmtinf_id,
+                                         montant=total_lot, nb_tx=len(transactions)))
+            continue
+        nom_donneur = _texte(lot, "p:Dbtr/p:Nm")
+        adr_d = _adresse(lot.find("p:Dbtr", NS))
+        commun = {
+            "TRN-MSG-ID": msg_id,
+            "TRN-PMTINF-ID": pmtinf_id,
+            "TRN-PMT-MTD": _texte(lot, "p:PmtMtd"),
+            "TRN-REQ-DATE": int(_texte(lot, "p:ReqdExctnDt/p:Dt").replace("-", "")),
+            "TRN-DBTR-NAME": nom_donneur[:LONGUEUR_NOM],
+            "TRN-DBTR-ADR-TYP": adr_d[0], "TRN-DBTR-TOWN": adr_d[1], "TRN-DBTR-CTRY": adr_d[2],
+            "TRN-DBTR-IBAN": _texte(lot, "p:DbtrAcct/p:Id/p:IBAN"),
+            "TRN-DBTR-BIC": _texte(lot, "p:DbtrAgt/p:FinInstnId/p:BICFI"),
+        }
+        for tx in transactions:
+            seq += 1
+            montant, indic = _montant(_texte(tx, "p:Amt/p:InstdAmt"))
+            nom_benef = _texte(tx, "p:Cdtr/p:Nm")
+            adr_c = _adresse(tx.find("p:Cdtr", NS))
+            motifs = tx.findall("p:RmtInf/p:Ustrd", NS)
+            drapeau_nom = ("D" if len(nom_donneur) > LONGUEUR_NOM else
+                           "C" if len(nom_benef) > LONGUEUR_NOM else " ")
+            resultat.transactions.append(commun | {
+                "TRN-SEQ": seq,
+                "TRN-SVC-LVL": _texte(tx, "p:PmtTpInf/p:SvcLvl/p:Cd") or _texte(lot, "p:PmtTpInf/p:SvcLvl/p:Cd"),
+                "TRN-CHRG-BR": _texte(tx, "p:ChrgBr") or _texte(lot, "p:ChrgBr"),
+                "TRN-E2E-ID": _texte(tx, "p:PmtId/p:EndToEndId"),
+                "TRN-CCY": tx.find("p:Amt/p:InstdAmt", NS).get("Ccy"),
+                "TRN-AMOUNT": montant,
+                "TRN-AMT-FLAG": indic,
+                "TRN-CDTR-BIC": _texte(tx, "p:CdtrAgt/p:FinInstnId/p:BICFI"),
+                "TRN-CDTR-NAME": nom_benef[:LONGUEUR_NOM],
+                "TRN-CDTR-ADR-TYP": adr_c[0], "TRN-CDTR-TOWN": adr_c[1], "TRN-CDTR-CTRY": adr_c[2],
+                "TRN-CDTR-IBAN": _texte(tx, "p:CdtrAcct/p:Id/p:IBAN"),
+                "TRN-RMT-USTRD": motifs[0].text.strip() if motifs else "",
+                "TRN-RMT-COUNT": len(motifs),
+                "TRN-NOM-FLAG": drapeau_nom,
+            })
+    return resultat
+
+
+def main(argv: list[str] | None = None) -> int:
+    analyseur = argparse.ArgumentParser(description="Convertit une remise pain.001.001.09 en VIRTRN.")
+    analyseur.add_argument("--xsd", type=Path, required=True)
+    analyseur.add_argument("remise", type=Path)
+    analyseur.add_argument("virtrn", type=Path)
+    analyseur.add_argument("virrej", type=Path)
+    args = analyseur.parse_args(argv)
+    try:
+        xml = args.remise.read_bytes()
+        resultat = convertir(xml, args.xsd)
+        args.virtrn.write_bytes(b"".join(e.ecrire(e.VIRTRN, t) for t in resultat.transactions))
+        args.virrej.write_bytes(b"".join(r.enregistrement() for r in resultat.rejets))
+    except (OSError, etree.XMLSchemaParseError) as erreur:
+        print(f"VIRADPIN - ERREUR TECHNIQUE : {erreur}", file=sys.stderr)
+        return 12
+    print(f"VIRADPIN - {len(resultat.transactions)} transaction(s), {len(resultat.rejets)} rejet(s)")
+    return resultat.code_retour
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -3,3 +3,9 @@ __pycache__/
 .pytest_cache/
 .hypothesis/
 *.pyc
+# Schémas EPC : seuls les trois utilisés sont versionnés (voir schemas/SOURCE.md)
+schemas/*
+!schemas/SOURCE.md
+!schemas/EPC132-08_2025_V1.0_pain.001.001.09.xsd
+!schemas/EPC132-08_2025_V1.0_pain.002.001.10.xsd
+!schemas/EPC115-06_2025_V1.0_pacs.008.001.08.xsd
