@@ -4,6 +4,10 @@
 - Environnement : Ubuntu 24.04, GnuCOBOL 3.1.2 (`-std=ibm-strict -Wall`), Python 3.13
 - Statut du lot 1 : en cours. Livré : RG-07 ; en cours : RG-08 (volet format fait, compte tenu par la banque au lot 3). Restent RG-06, RG-10, RG-12.
 
+## Exécution sur le poste de Breda
+
+Le 02/12/2026, `make ci` a été lancé sur le poste Windows de Breda. Résultat identique à celui de l'environnement de construction : tests unitaires COBOL réussis (sinon `make` se serait arrêté), 4 tests de propriétés réussis, 13 scénarios et 33 étapes Gherkin réussis, matrice de traçabilité sans erreur.
+
 ## Cycle TDD suivi
 
 | Étape | Ce qui a été fait | Résultat |
