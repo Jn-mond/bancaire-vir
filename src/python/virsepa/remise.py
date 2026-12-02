@@ -177,6 +177,7 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
                 "TRN-RMT-USTRD": motifs[0].text.strip() if motifs else "",
                 "TRN-RMT-COUNT": len(motifs),
                 "TRN-NOM-FLAG": drapeau_nom,
+                "TRN-ORIGINE": "R",
             })
     return resultat
 

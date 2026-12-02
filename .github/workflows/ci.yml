@@ -28,8 +28,7 @@ jobs:
       - name: Vérifier que les copybooks générés sont à jour
         run: |
           PYTHONPATH=src/python python -m virsepa.enregistrements /tmp
-          diff -u src/copy/VIRTRN.cpy /tmp/VIRTRN.cpy
-          diff -u src/copy/VIRREJ.cpy /tmp/VIRREJ.cpy
+          for f in VIRTRN VIRREJ VIRCPT VIRHIS VIRMSG VIRCAL VIRPRM; do diff -u src/copy/$f.cpy /tmp/$f.cpy; done
 
       - name: Compiler (dialecte IBM strict, zéro avertissement COBOL)
         run: make all
@@ -42,6 +41,9 @@ jobs:
 
       - name: Scénarios Gherkin
         run: make test-gherkin
+
+      - name: Démonstration de la chaîne de nuit (60 virements, 02/12 au 07/12/2026)
+        run: make chaine-demo
 
       - name: Matrice de traçabilité
         run: make trace

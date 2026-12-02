@@ -17,15 +17,18 @@ BUILD     := build
 MODULES   := $(patsubst src/cobol/%.cbl,$(BUILD)/%.so,$(wildcard src/cobol/*.cbl))
 TESTPGMS  := $(patsubst tests/cobol/%.cbl,$(BUILD)/%,$(wildcard tests/cobol/*.cbl))
 UTPGMS    := $(filter %UT,$(TESTPGMS))
+# Tout source de src/batch est un programme principal de la chaîne
+# (un step du JCL VIRJ0100).
+BATCH     := $(patsubst src/batch/%.cbl,$(BUILD)/%,$(wildcard src/batch/*.cbl))
 
 export COB_LIBRARY_PATH := $(CURDIR)/$(BUILD)
 
 # Un fichier produit par une règle en échec est supprimé.
 .DELETE_ON_ERROR:
 
-.PHONY: all test test-cobol test-prop test-gherkin trace ci clean table-iban copybooks remise-demo
+.PHONY: all test test-cobol test-prop test-gherkin trace ci clean table-iban copybooks remise-demo chaine-demo
 
-all: $(MODULES) $(TESTPGMS)
+all: $(MODULES) $(TESTPGMS) $(BATCH)
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -38,6 +41,12 @@ $(BUILD)/%.so: src/cobol/%.cbl src/copy/*.cpy | $(BUILD)
 
 # Programmes de test : exécutables autonomes.
 $(BUILD)/%: tests/cobol/%.cbl src/copy/*.cpy | $(BUILD)
+	@echo "cobc -x $<"; $(COBC) -x $(COBFLAGS) -o $@ $< 2> $(BUILD)/$*.log; status=$$?; \
+	cat $(BUILD)/$*.log; \
+	if [ $$status -ne 0 ] || grep -Eq "^(src|tests)/.*: (warning|error)" $(BUILD)/$*.log; then echo "Compilation $* : erreur ou avertissement COBOL"; exit 1; fi
+
+# Programmes de la chaîne : exécutables autonomes qui appellent les modules.
+$(BUILD)/%: src/batch/%.cbl src/copy/*.cpy | $(BUILD)
 	@echo "cobc -x $<"; $(COBC) -x $(COBFLAGS) -o $@ $< 2> $(BUILD)/$*.log; status=$$?; \
 	cat $(BUILD)/$*.log; \
 	if [ $$status -ne 0 ] || grep -Eq "^(src|tests)/.*: (warning|error)" $(BUILD)/$*.log; then echo "Compilation $* : erreur ou avertissement COBOL"; exit 1; fi
@@ -62,7 +71,7 @@ ci: test trace
 table-iban:
 	python3 tools/gen_table_iban.py > src/copy/VIRIBTB.cpy
 
-# Régénère les copybooks VIRTRN et VIRREJ à partir de leur définition Python.
+# Régénère les copybooks d'enregistrements à partir de leur définition Python.
 copybooks:
 	PYTHONPATH=src/python python3 -m virsepa.enregistrements src/copy
 
@@ -71,6 +80,10 @@ remise-demo: | $(BUILD)
 	PYTHONPATH=src/python python3 -m virsepa.generateur --lots 3 --tx 20 --graine 1 $(BUILD)/remise.xml
 	PYTHONPATH=src/python python3 -m virsepa.remise --xsd schemas/EPC132-08_2025_V1.0_pain.001.001.09.xsd \
 	    $(BUILD)/remise.xml $(BUILD)/VIRTRN.dat $(BUILD)/VIRREJ.dat
+
+# Démonstration du lot 3 : une remise de 60 virements traitée du 02/12 au 07/12/2026.
+chaine-demo: all
+	PYTHONPATH=src/python python3 -m virsepa.chaine $(BUILD)/demo
 
 clean:
 	rm -rf $(BUILD)

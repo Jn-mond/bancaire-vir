@@ -259,7 +259,7 @@ def test_commande_ecrit_les_fichiers_et_rend_le_code_retour(tmp_path):
                 str(tmp_path / "VIRTRN.dat"), str(tmp_path / "VIRREJ.dat")]
     env = {"PYTHONPATH": str(RACINE / "src" / "python")}
     assert subprocess.run(commande, env=env).returncode == 0
-    assert (tmp_path / "VIRTRN.dat").stat().st_size == 4 * 600
+    assert (tmp_path / "VIRTRN.dat").stat().st_size == 4 * 610
     assert (tmp_path / "VIRREJ.dat").stat().st_size == 0
     entree.write_bytes(b"pas du XML")
     assert subprocess.run(commande, env=env).returncode == 4

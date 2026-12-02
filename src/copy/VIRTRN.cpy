@@ -1,5 +1,5 @@
       *----------------------------------------------------------------
-      * VIRTRN - ENREGISTREMENT DE 600 OCTETS
+      * VIRTRN - ENREGISTREMENT DE 610 OCTETS
       * GENERE PAR python -m virsepa.enregistrements : NE PAS MODIFIER
       * POSITIONS : DOSSIER DE SPECIFICATIONS, SECTION 7
       *----------------------------------------------------------------
@@ -56,4 +56,8 @@
            05 TRN-AMT-FLAG         PIC X(1).
       *    595-595 D/C NOM DONNEUR/BENEF. > 70 CAR.
            05 TRN-NOM-FLAG         PIC X(1).
-           05 FILLER               PIC X(5).
+      *    596-596 R REMISE DU JOUR, E SORTIE D'ENTREPOT
+           05 TRN-ORIGINE          PIC X(1).
+      *    597-604 DATE D'EXECUTION RETENUE (VIRCTL)
+           05 TRN-DATE-EXEC        PIC 9(8).
+           05 FILLER               PIC X(6).

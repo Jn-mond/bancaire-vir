@@ -25,7 +25,7 @@ SUB = 0x1A
 class Zone:
     nom: str
     longueur: int
-    nature: str = "X"  # X alphanumérique, 9 numérique non signé
+    nature: str = "X"  # X alphanumérique, 9 numérique non signé, S signé (signe en tête séparé)
     decimales: int = 0
     commentaire: str = ""
 
@@ -33,8 +33,10 @@ class Zone:
     def pic(self) -> str:
         if self.nature == "X":
             return f"X({self.longueur})"
-        entiers = self.longueur - self.decimales
-        return f"9({entiers})V9({self.decimales})" if self.decimales else f"9({entiers})"
+        signe = 1 if self.nature == "S" else 0
+        entiers = self.longueur - self.decimales - signe
+        pic = f"9({entiers})V9({self.decimales})" if self.decimales else f"9({entiers})"
+        return ("S" + pic) if signe else pic
 
 
 VIRTRN: tuple[Zone, ...] = (
@@ -64,7 +66,9 @@ VIRTRN: tuple[Zone, ...] = (
     Zone("TRN-RMT-COUNT", 2, "9", commentaire="OCCURRENCES DE USTRD RECUES"),
     Zone("TRN-AMT-FLAG", 1, commentaire="D PLUS DE 2 DECIMALES, O DEPASSEMENT"),
     Zone("TRN-NOM-FLAG", 1, commentaire="D/C NOM DONNEUR/BENEF. > 70 CAR."),
-    Zone("FILLER", 5),
+    Zone("TRN-ORIGINE", 1, commentaire="R REMISE DU JOUR, E SORTIE D'ENTREPOT"),
+    Zone("TRN-DATE-EXEC", 8, "9", commentaire="DATE D'EXECUTION RETENUE (VIRCTL)"),
+    Zone("FILLER", 6),
 )
 
 VIRREJ: tuple[Zone, ...] = (
@@ -79,6 +83,54 @@ VIRREJ: tuple[Zone, ...] = (
     Zone("REJ-NB-TX", 7, "9", commentaire="NOMBRE DE TRANSACTIONS REJETEES"),
     Zone("FILLER", 6),
 )
+
+
+VIRCPT: tuple[Zone, ...] = (
+    Zone("CPT-IBAN", 34, commentaire="CLE, FICHIER TRIE PAR IBAN CROISSANT"),
+    Zone("CPT-STATUT", 1, commentaire="O OUVERT, C CLOS, B BLOQUE"),
+    Zone("CPT-SOLDE", 16, "S", 2, commentaire="SOLDE EN EUROS"),
+    Zone("CPT-DECOUVERT", 15, "9", 2, commentaire="DECOUVERT AUTORISE"),
+    Zone("CPT-TITULAIRE", 70),
+    Zone("FILLER", 14),
+)
+
+VIRHIS: tuple[Zone, ...] = (
+    Zone("HIS-DATE-TRT", 8, "9", commentaire="DATE DU TRAITEMENT, AAAAMMJJ"),
+    Zone("HIS-MSG-ID", 35),
+    Zone("HIS-E2E-ID", 35),
+    Zone("HIS-DBTR-IBAN", 34),
+    Zone("HIS-CDTR-IBAN", 34),
+    Zone("HIS-MONTANT", 11, "9", 2),
+    Zone("HIS-SOLDE-AVANT", 16, "S", 2),
+    Zone("HIS-SOLDE-APRES", 16, "S", 2),
+    Zone("HIS-DATE-EXEC", 8, "9"),
+    Zone("FILLER", 3),
+)
+
+VIRMSG: tuple[Zone, ...] = (
+    Zone("MSG-ID", 35, commentaire="MSGID DE LA REMISE"),
+    Zone("MSG-EMETTEUR", 34, commentaire="COMPTE DEBITE DU PREMIER LOT"),
+    Zone("MSG-DATE", 8, "9", commentaire="DATE DE RECEPTION"),
+    Zone("FILLER", 3),
+)
+
+VIRCAL: tuple[Zone, ...] = (
+    Zone("CAL-DATE", 8, "9", commentaire="JOURS CONSECUTIFS, ORDRE CROISSANT"),
+    Zone("CAL-OUVRE", 1, commentaire="O JOUR OUVRABLE, N SINON"),
+    Zone("FILLER", 1),
+)
+
+VIRPRM: tuple[Zone, ...] = (
+    Zone("PRM-DATE-TRT", 8, "9", commentaire="DATE DE TRAITEMENT"),
+    Zone("PRM-FIN-ADR-NS", 8, "9", commentaire="FIN ADRESSES NON STRUCT., 0 SI NON FIXEE"),
+    Zone("PRM-DUREE-MSG", 3, "9", commentaire="JOURS DE CONSERVATION DES MSGID (RG-02)"),
+    Zone("PRM-DUREE-DOUBLON", 3, "9", commentaire="JOURS DE RECHERCHE DES DOUBLONS (RG-14)"),
+    Zone("PRM-HORIZON", 3, "9", commentaire="JOURS MAXI D'ENTREPOSAGE (RG-16)"),
+    Zone("FILLER", 55),
+)
+
+DISPOSITIONS = {"VIRTRN": VIRTRN, "VIRREJ": VIRREJ, "VIRCPT": VIRCPT, "VIRHIS": VIRHIS,
+                "VIRMSG": VIRMSG, "VIRCAL": VIRCAL, "VIRPRM": VIRPRM}
 
 
 def longueur(dispo: tuple[Zone, ...]) -> int:
@@ -105,6 +157,12 @@ def ecrire(dispo: tuple[Zone, ...], valeurs: dict) -> bytes:
         valeur = valeurs.get(z.nom)
         if z.nature == "X":
             morceaux.append(_octets_texte(valeur or "", z.longueur))
+        elif z.nature == "S":
+            entier = int((Decimal(valeur or 0) * (10 ** z.decimales)).to_integral_value(ROUND_DOWN))
+            chiffres = str(abs(entier))
+            if len(chiffres) > z.longueur - 1:
+                raise ValueError(f"{z.nom} : {valeur} ne tient pas en {z.pic}")
+            morceaux.append(("-" if entier < 0 else "+").encode("ascii") + chiffres.zfill(z.longueur - 1).encode("ascii"))
         else:
             entier = int((Decimal(valeur or 0) * (10 ** z.decimales)).to_integral_value(ROUND_DOWN))
             if entier < 0 or len(str(entier)) > z.longueur:
@@ -124,6 +182,9 @@ def lire(dispo: tuple[Zone, ...], octets: bytes) -> dict:
             continue
         if z.nature == "X":
             valeurs[z.nom] = brut.decode("latin-1").rstrip(" ")
+        elif z.nature == "S":
+            nombre = int(brut[1:]) * (-1 if brut[:1] == b"-" else 1)
+            valeurs[z.nom] = Decimal(nombre).scaleb(-z.decimales)
         else:
             nombre = int(brut)
             valeurs[z.nom] = Decimal(nombre).scaleb(-z.decimales) if z.decimales else nombre
@@ -143,7 +204,11 @@ def copybook(nom: str, dispo: tuple[Zone, ...]) -> str:
     for (debut, fin), z in zip(positions(dispo).values(), dispo):
         if z.commentaire:
             lignes.append(f"      *    {debut:03d}-{fin:03d} {z.commentaire}"[:72])
-        lignes.append(f"           05 {z.nom:<20} PIC {z.pic}.")
+        if z.nature == "S":
+            lignes.append(f"           05 {z.nom:<20} PIC {z.pic}")
+            lignes.append("                                SIGN LEADING SEPARATE.")
+        else:
+            lignes.append(f"           05 {z.nom:<20} PIC {z.pic}.")
     for ligne in lignes:
         if len(ligne) > 72:
             raise ValueError(f"ligne au-delà de la colonne 72 : {ligne}")
@@ -154,6 +219,6 @@ if __name__ == "__main__":
     from pathlib import Path
 
     racine = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("src/copy")
-    for nom, dispo in (("VIRTRN", VIRTRN), ("VIRREJ", VIRREJ)):
+    for nom, dispo in DISPOSITIONS.items():
         (racine / f"{nom}.cpy").write_text(copybook(nom, dispo))
         print(f"{nom}.cpy : {longueur(dispo)} octets")

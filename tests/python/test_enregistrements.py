@@ -20,26 +20,35 @@ POSITIONS_DOSSIER = {
     "TRN-AMOUNT": (288, 298), "TRN-CDTR-BIC": (299, 309), "TRN-CDTR-NAME": (310, 379),
     "TRN-CDTR-ADR-TYP": (380, 380), "TRN-CDTR-TOWN": (381, 415), "TRN-CDTR-CTRY": (416, 417),
     "TRN-CDTR-IBAN": (418, 451), "TRN-RMT-USTRD": (452, 591), "TRN-RMT-COUNT": (592, 593),
-    "TRN-AMT-FLAG": (594, 594), "TRN-NOM-FLAG": (595, 595),
+    "TRN-AMT-FLAG": (594, 594), "TRN-NOM-FLAG": (595, 595), "TRN-ORIGINE": (596, 596),
+    "TRN-DATE-EXEC": (597, 604),
 }
 
 
-def test_virtrn_fait_600_octets_aux_positions_du_dossier():
-    assert e.longueur(e.VIRTRN) == 600
+def test_virtrn_fait_610_octets_aux_positions_du_dossier():
+    assert e.longueur(e.VIRTRN) == 610
     positions = e.positions(e.VIRTRN)
     for nom, attendu in POSITIONS_DOSSIER.items():
         assert positions[nom] == attendu, nom
 
 
-def test_virrej_fait_150_octets():
-    assert e.longueur(e.VIRREJ) == 150
+def test_longueurs_des_autres_fichiers_conformes_au_dossier():
+    longueurs = {nom: e.longueur(d) for nom, d in e.DISPOSITIONS.items()}
+    assert longueurs == {"VIRTRN": 610, "VIRREJ": 150, "VIRCPT": 150, "VIRHIS": 200,
+                         "VIRMSG": 80, "VIRCAL": 10, "VIRPRM": 80}
+
+
+def test_zone_signee_en_tete_separee():
+    octets = e.ecrire(e.VIRCPT, {"CPT-SOLDE": Decimal("-1250.50")})
+    assert octets[35:51] == b"-000000000125050"
+    assert e.lire(e.VIRCPT, octets)["CPT-SOLDE"] == Decimal("-1250.50")
 
 
 def test_ecriture_puis_lecture_restitue_les_valeurs():
     valeurs = {"TRN-MSG-ID": "VIR-2026-12-000001", "TRN-SEQ": 42,
                "TRN-AMOUNT": Decimal("1250.50"), "TRN-CDTR-NAME": "SARL LES ATELIERS DU CANAL"}
     octets = e.ecrire(e.VIRTRN, valeurs)
-    assert len(octets) == 600
+    assert len(octets) == 610
     relu = e.lire(e.VIRTRN, octets)
     assert relu["TRN-MSG-ID"] == "VIR-2026-12-000001"
     assert relu["TRN-SEQ"] == 42
@@ -55,6 +64,6 @@ def test_caractere_hors_latin1_remplace_par_un_octet_hors_jeu_epc():
 
 
 def test_copybooks_versionnes_egaux_a_la_generation():
-    for nom, dispo in (("VIRTRN", e.VIRTRN), ("VIRREJ", e.VIRREJ)):
+    for nom, dispo in e.DISPOSITIONS.items():
         versionne = (RACINE / f"src/copy/{nom}.cpy").read_text()
         assert versionne == e.copybook(nom, dispo), nom

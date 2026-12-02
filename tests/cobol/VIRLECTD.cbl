@@ -17,7 +17,7 @@
        FILE SECTION.
        FD  F-VIRTRN
            RECORDING MODE IS F
-           RECORD CONTAINS 600 CHARACTERS.
+           RECORD CONTAINS 610 CHARACTERS.
            COPY VIRTRN.
        WORKING-STORAGE SECTION.
        01  LE-STATUT                PIC X(2).
