@@ -51,9 +51,12 @@ Explication : ISO 7064 MOD 97-10 détecte toute substitution d'un chiffre par un
 - BIC : contrôle de format seulement ; l'existence du BIC dans un annuaire n'est pas vérifiée.
 - Règles du « / » appliquées aux seuls identifiants (MsgId, PmtInfId, EndToEndId), comme le prévoit le guide EPC ; un motif libre peut finir par « / ».
 
+## Intégration continue
+
+Le 02/12/2026, premier passage du workflow GitHub Actions (CI n° 1) sur le dépôt `Jn-mond/bancaire-vir`, déclenché par l'envoi du lot 2 : réussi en 42 secondes. Le workflow s'arrêtant à la première étape en échec, toutes les étapes ont réussi sur une machine vierge : installation de GnuCOBOL et de Python, vérification des fichiers générés, compilation en dialecte IBM strict, tests COBOL, tests Python, scénarios Gherkin, matrice de traçabilité.
+
 ## Points non vérifiés
 
-- Workflow GitHub Actions : écrit, pas encore exécuté (premier envoi sur GitHub à faire).
 - cobol-check : non exécuté dans l'environnement de construction ; les tests unitaires tournent avec des programmes de test COBOL natifs.
 - Compilation sous Visual COBOL : à faire sur le poste de Breda.
 - Table IBAN : à confronter une fois à la release du registre SWIFT en vigueur (point R5).

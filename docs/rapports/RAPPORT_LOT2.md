@@ -50,4 +50,4 @@
 ## Points non vérifiés
 
 - Les trois schémas EPC sont versionnés dans le dépôt. Avant de rendre le dépôt public, confirmer que leur diffusion est permise par les conditions de l'EPC.
-- Workflow GitHub Actions : toujours pas exécuté.
+- Workflow GitHub Actions : vérifié le 02/12/2026 (CI n° 1 réussi en 42 secondes sur l'envoi du lot 2, voir le rapport du lot 1).
