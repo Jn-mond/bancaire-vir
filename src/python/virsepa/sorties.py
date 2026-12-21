@@ -1,0 +1,282 @@
+"""Adaptateur de sortie (STEP070) : messages ISO 20022 de la journée.
+
+Il lit les fichiers du jour rangés dans la génération que STEP060 vient de
+créer (VIREMI, virements émis ; VIRREJ, rejets) et produit :
+
+  RG-19  un compte rendu pain.002.001.10 par remise qui a des rejets ce
+         jour-là, et aucun pour une remise sans rejet. Statuts possibles
+         (guide EPC132-08) : RJCT au niveau de la remise (rejet de niveau F),
+         du lot (niveau L) ou du virement (niveau T) ;
+  RG-18  un pacs.008.001.08 des virements émis, adressé au système de
+         compensation (règlement CLRG). La date de règlement
+         interbancaire est la date d'exécution retenue par VIRCTL : un jour
+         ouvrable T2, jamais avant la date demandée, et dans le délai
+         d'exécution de la directive (UE) 2015/2366 (fin du jour ouvrable
+         suivant le moment de réception, art. 83). La chaîne fait mieux :
+         D+0, le jour de réception, ou le jour d'échéance pour un virement
+         entreposé (moment de réception différé, art. 78).
+
+Les messages sont validés contre les schémas de l'EPC avant d'être écrits.
+Ils ne dépendent que des fichiers de la génération et de la date : relancer
+l'étape seule redonne les mêmes octets (reprise, ADR 0005 et 0007).
+
+Usage :
+    python -m virsepa.sorties <génération> <AAAA-MM-JJ> <dossier de sortie>
+Code retour : 0 normal, 12 erreur technique (message invalide, date de
+règlement fausse, BIC introuvable).
+"""
+
+from __future__ import annotations
+
+import sys
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+from lxml import etree
+
+from virsepa import annuaire
+from virsepa import calendrier as cal
+from virsepa import enregistrements as e
+
+RACINE = Path(__file__).resolve().parents[3]
+BIC_BANQUE = "TRNVFRP0"
+NS_PAIN002 = "urn:iso:std:iso:20022:tech:xsd:pain.002.001.10"
+NS_PACS008 = "urn:iso:std:iso:20022:tech:xsd:pacs.008.001.08"
+XSD_PAIN002 = RACINE / "schemas/EPC132-08_2025_V1.0_pain.002.001.10.xsd"
+XSD_PACS008 = RACINE / "schemas/EPC115-06_2025_V1.0_pacs.008.001.08.xsd"
+# Heure de création des messages : fixe, pour qu'une relance redonne les
+# mêmes octets. C'est l'heure de fin de la chaîne de nuit.
+HEURE_CREATION = "21:30:00"
+
+
+class ErreurEmission(Exception):
+    """Erreur d'exploitation : rien n'est émis, code retour 12."""
+
+
+@dataclass
+class Emission:
+    code_retour: int = 0
+    pacs008: Path | None = None
+    pain002: list[Path] = field(default_factory=list)
+    message: str = ""
+
+
+def _date(aaaammjj: int) -> date:
+    return datetime.strptime(f"{aaaammjj:08d}", "%Y%m%d").date()
+
+
+def _montant(valeur: Decimal) -> str:
+    return f"{valeur:.2f}"
+
+
+# --- RG-18 : date de règlement ---------------------------------------------------
+
+def date_reglement(virement: dict, jour: date) -> date:
+    """Date de règlement interbancaire d'un virement émis le jour donné."""
+    retenue = _date(virement["TRN-DATE-EXEC"])
+    demandee = _date(virement["TRN-REQ-DATE"])
+    e2e = virement["TRN-E2E-ID"]
+    if retenue != jour:
+        raise ErreurEmission(f"{e2e} : date d'exécution {retenue} émise le {jour}")
+    if not cal.est_ouvrable(retenue):
+        raise ErreurEmission(f"{e2e} : {retenue} n'est pas un jour ouvrable T2")
+    if retenue < demandee:
+        raise ErreurEmission(f"{e2e} : réglé le {retenue}, avant la date demandée {demandee}")
+    if virement["TRN-ORIGINE"] == "E":
+        # Entreposé : réglé le premier jour ouvrable à partir de l'échéance.
+        echeance = demandee
+        while not cal.est_ouvrable(echeance):
+            echeance += timedelta(days=1)
+        if retenue != echeance:
+            raise ErreurEmission(f"{e2e} : échu le {echeance}, réglé le {retenue}")
+    return retenue
+
+
+# --- Construction XML -------------------------------------------------------------
+
+def _sous(parent, espace: str, nom: str, texte: str | None = None, **attributs):
+    element = etree.SubElement(parent, f"{{{espace}}}{nom}", **attributs)
+    if texte is not None:
+        element.text = texte
+    return element
+
+
+def _document(espace: str, racine: str):
+    document = etree.Element(f"{{{espace}}}Document", nsmap={None: espace})
+    return document, _sous(document, espace, racine)
+
+
+def _valider(document, chemin_xsd: Path, quoi: str) -> bytes:
+    schema = etree.XMLSchema(etree.parse(str(chemin_xsd)))
+    if not schema.validate(document):
+        raise ErreurEmission(f"{quoi} non conforme au schéma EPC : {schema.error_log.last_error}")
+    return etree.tostring(document, xml_declaration=True, encoding="UTF-8", pretty_print=True)
+
+
+# --- RG-19 : pain.002 -----------------------------------------------------------------
+
+def _motif(parent, code: str) -> None:
+    s = _sous(parent, NS_PAIN002, "StsRsnInf")
+    _sous(_sous(_sous(_sous(s, NS_PAIN002, "Orgtr"), NS_PAIN002, "Id"), NS_PAIN002, "OrgId"),
+          NS_PAIN002, "AnyBIC", BIC_BANQUE)
+    _sous(_sous(s, NS_PAIN002, "Rsn"), NS_PAIN002, "Cd", code)
+
+
+def _nombre_et_total(parent, rejet: dict) -> None:
+    if rejet["REJ-NB-TX"]:
+        _sous(parent, NS_PAIN002, "OrgnlNbOfTxs", str(rejet["REJ-NB-TX"]))
+        _sous(parent, NS_PAIN002, "OrgnlCtrlSum", _montant(rejet["REJ-MONTANT"]))
+
+
+def pain002(rejets: list[dict], jour: date) -> list[tuple[str, bytes]]:
+    """Un compte rendu par remise rejetée en tout ou partie, par identifiant
+    de remise croissant. Rend des couples (identifiant de remise, XML)."""
+    par_remise: dict[str, list[dict]] = defaultdict(list)
+    for rejet in rejets:
+        par_remise[rejet["REJ-MSG-ID"] or "NOTPROVIDED"].append(rejet)
+    messages = []
+    for numero, (msg_id, liste) in enumerate(sorted(par_remise.items()), start=1):
+        document, rapport = _document(NS_PAIN002, "CstmrPmtStsRpt")
+        entete = _sous(rapport, NS_PAIN002, "GrpHdr")
+        identifiant = f"TRNV-STS-{jour:%Y%m%d}-{numero:04d}"
+        _sous(entete, NS_PAIN002, "MsgId", identifiant)
+        _sous(entete, NS_PAIN002, "CreDtTm", f"{jour.isoformat()}T{HEURE_CREATION}")
+        _sous(_sous(_sous(entete, NS_PAIN002, "DbtrAgt"), NS_PAIN002, "FinInstnId"),
+              NS_PAIN002, "BICFI", BIC_BANQUE)
+        groupe = _sous(rapport, NS_PAIN002, "OrgnlGrpInfAndSts")
+        _sous(groupe, NS_PAIN002, "OrgnlMsgId", msg_id)
+        _sous(groupe, NS_PAIN002, "OrgnlMsgNmId", "pain.001.001.09")
+        fichier = [r for r in liste if r["REJ-NIVEAU"] == "F"]
+        if fichier:  # toute la remise : statut de groupe, sans détail
+            _nombre_et_total(groupe, fichier[0])
+            _sous(groupe, NS_PAIN002, "GrpSts", "RJCT")
+            for rejet in fichier:
+                _motif(groupe, rejet["REJ-CODE-ISO"])
+        else:
+            par_lot: dict[str, list[dict]] = defaultdict(list)
+            for rejet in liste:
+                par_lot[rejet["REJ-PMTINF-ID"]].append(rejet)
+            for pmtinf_id, rejets_lot in par_lot.items():
+                lot = _sous(rapport, NS_PAIN002, "OrgnlPmtInfAndSts")
+                _sous(lot, NS_PAIN002, "OrgnlPmtInfId", pmtinf_id)
+                niveau_lot = [r for r in rejets_lot if r["REJ-NIVEAU"] == "L"]
+                if niveau_lot:
+                    _nombre_et_total(lot, niveau_lot[0])
+                    _sous(lot, NS_PAIN002, "PmtInfSts", "RJCT")
+                    _motif(lot, niveau_lot[0]["REJ-CODE-ISO"])
+                    continue
+                for rejet in sorted(rejets_lot, key=lambda r: r["REJ-SEQ"]):
+                    virement = _sous(lot, NS_PAIN002, "TxInfAndSts")
+                    _sous(virement, NS_PAIN002, "StsId", f"{identifiant}-{rejet['REJ-SEQ']:07d}")
+                    _sous(virement, NS_PAIN002, "OrgnlEndToEndId", rejet["REJ-E2E-ID"])
+                    _sous(virement, NS_PAIN002, "TxSts", "RJCT")
+                    _motif(virement, rejet["REJ-CODE-ISO"])
+        messages.append((msg_id, _valider(document, XSD_PAIN002, f"pain.002 {identifiant}")))
+    return messages
+
+
+# --- RG-18 : pacs.008 -----------------------------------------------------------------
+
+def _partie(parent, nom: str, raison_sociale: str, ville: str, pays: str) -> None:
+    partie = _sous(parent, NS_PACS008, nom)
+    _sous(partie, NS_PACS008, "Nm", raison_sociale)
+    if ville or pays:
+        adresse = _sous(partie, NS_PACS008, "PstlAdr")
+        if ville:
+            _sous(adresse, NS_PACS008, "TwnNm", ville)
+        if pays:
+            _sous(adresse, NS_PACS008, "Ctry", pays)
+
+
+def _compte(parent, nom: str, iban: str) -> None:
+    _sous(_sous(_sous(parent, NS_PACS008, nom), NS_PACS008, "Id"), NS_PACS008, "IBAN", iban)
+
+
+def _agent(parent, nom: str, bic: str) -> None:
+    _sous(_sous(_sous(parent, NS_PACS008, nom), NS_PACS008, "FinInstnId"), NS_PACS008, "BICFI", bic)
+
+
+def pacs008(emis: list[dict], jour: date) -> bytes | None:
+    """Le message des virements émis du jour, ou None s'il n'y en a pas."""
+    if not emis:
+        return None
+    dates = {date_reglement(v, jour) for v in emis}
+    [reglement] = dates  # tous réglés le jour même (date_reglement l'a vérifié)
+    document, transfert = _document(NS_PACS008, "FIToFICstmrCdtTrf")
+    entete = _sous(transfert, NS_PACS008, "GrpHdr")
+    _sous(entete, NS_PACS008, "MsgId", f"TRNV-SCT-{jour:%Y%m%d}-0001")
+    _sous(entete, NS_PACS008, "CreDtTm", f"{jour.isoformat()}T{HEURE_CREATION}")
+    _sous(entete, NS_PACS008, "NbOfTxs", str(len(emis)))
+    total = sum((v["TRN-AMOUNT"] for v in emis), Decimal(0))
+    _sous(entete, NS_PACS008, "TtlIntrBkSttlmAmt", _montant(total), Ccy="EUR")
+    _sous(entete, NS_PACS008, "IntrBkSttlmDt", reglement.isoformat())
+    _sous(_sous(entete, NS_PACS008, "SttlmInf"), NS_PACS008, "SttlmMtd", "CLRG")
+    _sous(_sous(_sous(entete, NS_PACS008, "PmtTpInf"), NS_PACS008, "SvcLvl"), NS_PACS008, "Cd", "SEPA")
+    _agent(entete, "InstgAgt", BIC_BANQUE)
+    for rang, v in enumerate(emis, start=1):
+        bic_benef = v["TRN-CDTR-BIC"] or annuaire.bic_de(v["TRN-CDTR-IBAN"])
+        if not bic_benef:
+            raise ErreurEmission(f"{v['TRN-E2E-ID']} : BIC introuvable pour {v['TRN-CDTR-IBAN']}")
+        t = _sous(transfert, NS_PACS008, "CdtTrfTxInf")
+        identifiants = _sous(t, NS_PACS008, "PmtId")
+        _sous(identifiants, NS_PACS008, "EndToEndId", v["TRN-E2E-ID"])
+        _sous(identifiants, NS_PACS008, "TxId", f"TRNV{jour:%Y%m%d}{rang:07d}")
+        _sous(t, NS_PACS008, "IntrBkSttlmAmt", _montant(v["TRN-AMOUNT"]), Ccy="EUR")
+        _sous(t, NS_PACS008, "ChrgBr", "SLEV")
+        _partie(t, "Dbtr", v["TRN-DBTR-NAME"], v["TRN-DBTR-TOWN"], v["TRN-DBTR-CTRY"])
+        _compte(t, "DbtrAcct", v["TRN-DBTR-IBAN"])
+        _agent(t, "DbtrAgt", BIC_BANQUE)
+        _agent(t, "CdtrAgt", bic_benef)
+        _partie(t, "Cdtr", v["TRN-CDTR-NAME"], v["TRN-CDTR-TOWN"], v["TRN-CDTR-CTRY"])
+        _compte(t, "CdtrAcct", v["TRN-CDTR-IBAN"])
+        if v["TRN-RMT-USTRD"]:
+            _sous(_sous(t, NS_PACS008, "RmtInf"), NS_PACS008, "Ustrd", v["TRN-RMT-USTRD"])
+    return _valider(document, XSD_PACS008, "pacs.008")
+
+
+# --- Étape complète ----------------------------------------------------------------
+
+def _lire(chemin: Path, dispo) -> list[dict]:
+    if not chemin.exists():
+        return []
+    donnees, taille = chemin.read_bytes(), e.longueur(dispo)
+    return [e.lire(dispo, donnees[i:i + taille]) for i in range(0, len(donnees), taille)]
+
+
+def emettre(generation: Path, jour: date, sortie: Path) -> Emission:
+    """STEP070 : messages du jour à partir d'une génération. Rien n'est écrit
+    si un seul message est en erreur."""
+    try:
+        message_pacs = pacs008(_lire(generation / "VIREMI.dat", e.VIRTRN), jour)
+        comptes_rendus = pain002(_lire(generation / "VIRREJ.dat", e.VIRREJ), jour)
+    except ErreurEmission as erreur:
+        return Emission(code_retour=12, message=str(erreur))
+    sortie.mkdir(parents=True, exist_ok=True)
+    resultat = Emission()
+    if message_pacs:
+        resultat.pacs008 = sortie / f"pacs008-{jour:%Y%m%d}.xml"
+        resultat.pacs008.write_bytes(message_pacs)
+    for numero, (_, xml) in enumerate(comptes_rendus, start=1):
+        chemin = sortie / f"pain002-{jour:%Y%m%d}-{numero:04d}.xml"
+        chemin.write_bytes(xml)
+        resultat.pain002.append(chemin)
+    return resultat
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    generation, jour, sortie = Path(argv[0]), date.fromisoformat(argv[1]), Path(argv[2])
+    resultat = emettre(generation, jour, sortie)
+    if resultat.code_retour:
+        print(f"VIRADPAC - ERREUR : {resultat.message}", file=sys.stderr)
+    else:
+        print(f"VIRADPAC - pacs.008 : {'1' if resultat.pacs008 else '0'}, "
+              f"pain.002 : {len(resultat.pain002)}")
+    return resultat.code_retour
+
+
+if __name__ == "__main__":
+    sys.exit(main())

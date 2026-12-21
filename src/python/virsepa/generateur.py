@@ -25,6 +25,8 @@ from pathlib import Path
 
 from lxml import etree
 
+from virsepa import annuaire
+
 ESPACE_NOMS = "urn:iso:std:iso:20022:tech:xsd:pain.001.001.09"
 
 # Conversion des lettres du numéro de compte pour la clé RIB (norme CFONB).
@@ -99,8 +101,8 @@ def cle_iban(pays: str, bban: str) -> str:
     return f"{98 - int(chiffres) % 97:02d}"
 
 
-def iban_fr(rng: random.Random) -> str:
-    banque = "".join(rng.choices(string.digits, k=5))
+def iban_fr(rng: random.Random, banque: str | None = None) -> str:
+    banque = banque or "".join(rng.choices(string.digits, k=5))
     guichet = "".join(rng.choices(string.digits, k=5))
     compte = "".join(rng.choices(string.digits, k=11))
     bban = banque + guichet + compte + cle_rib(banque, guichet, compte)
@@ -109,13 +111,22 @@ def iban_fr(rng: random.Random) -> str:
 
 _REGISTRE = json.loads(files("schwifty").joinpath("iban_registry/generated.json").read_text("utf-8"))
 _TYPES = {"n": string.digits, "a": string.ascii_uppercase, "c": string.ascii_uppercase + string.digits}
+# Banque de démonstration : elle tient les comptes des donneurs d'ordre.
+BIC_BANQUE = "TRNVFRP0"
+CODE_BANQUE_FR = "30004"
 
 
 def iban_pays(pays: str, rng: random.Random) -> str:
+    """IBAN d'un bénéficiaire, tenu par une banque de l'annuaire (RG-22) autre
+    que la banque de démonstration : son BIC se déduit toujours."""
+    banque = rng.choice([b for b in annuaire.banques(pays) if b.bic != BIC_BANQUE])
     if pays == "FR":
-        return iban_fr(rng)
-    bban = "".join("".join(rng.choices(_TYPES[t], k=int(n)))
-                   for n, t in re.findall(r"(\d+)!([nac])", _REGISTRE[pays]["bban_spec"]))
+        return iban_fr(rng, banque.code)
+    bban = list("".join("".join(rng.choices(_TYPES[t], k=int(n)))
+                        for n, t in re.findall(r"(\d+)!([nac])", _REGISTRE[pays]["bban_spec"])))
+    debut, fin = _REGISTRE[pays]["positions"]["bank_code"]
+    bban[debut:fin] = banque.code
+    bban = "".join(bban)
     return pays + cle_iban(pays, bban) + bban
 
 
@@ -217,7 +228,7 @@ MOIS = ["JANVIER", "FEVRIER", "MARS", "AVRIL", "MAI", "JUIN", "JUILLET", "AOUT",
 def generer(nb_lots: int, nb_tx: int, graine: int, date_base: date = date(2026, 12, 3)) -> Remise:
     rng = random.Random(graine)
     nom, rue, cp, ville = rng.choice(DONNEURS)
-    iban_donneur = iban_fr(rng)
+    iban_donneur = iban_fr(rng, CODE_BANQUE_FR)
     lots = []
     for i in range(1, nb_lots + 1):
         transactions = []
@@ -242,7 +253,7 @@ def generer(nb_lots: int, nb_tx: int, graine: int, date_base: date = date(2026, 
         lots.append(Lot(
             pmtinf_id=f"LOT-{graine:05d}-{i:02d}",
             date_execution=date_base + timedelta(days=rng.randint(0, 3)),
-            nom_donneur=nom, iban_donneur=iban_donneur, bic_donneur="TRNVFRP0",
+            nom_donneur=nom, iban_donneur=iban_donneur, bic_donneur=BIC_BANQUE,
             adresse_donneur=Adresse("S", rue=rue, cp=cp, ville=ville, pays="FR"),
             transactions=transactions,
         ))

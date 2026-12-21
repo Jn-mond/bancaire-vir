@@ -8,6 +8,7 @@ Les étapes reprennent celles du JCL de référence (jcl/VIRJ0100.jcl) :
   STEP040  VIRIMP    imputation sur le fichier des comptes (COBOL)
   STEP050  VIRBCL    contrôle de bouclage (COBOL)
   STEP060  validation : nouvelle génération des fichiers permanents
+  STEP070  VIRADPAC  messages ISO 20022 : pacs.008 et pain.002 (Python)
 
 Les fichiers permanents (comptes, historique, remises reçues, entrepôt,
 calendrier, paramètres) vivent dans des générations G0001, G0002…, comme
@@ -33,6 +34,7 @@ from pathlib import Path
 
 from virsepa import calendrier as cal
 from virsepa import enregistrements as e
+from virsepa import sorties
 from virsepa.remise import convertir
 
 RACINE = Path(__file__).resolve().parents[3]
@@ -52,6 +54,8 @@ class CompteRendu:
     rejets: list[dict] = field(default_factory=list)
     bouclage: dict[str, tuple[int, Decimal]] = field(default_factory=dict)
     journal: list[str] = field(default_factory=list)
+    pacs008: Path | None = None
+    pain002: list[Path] = field(default_factory=list)
 
     @property
     def code_retour(self) -> int:
@@ -165,7 +169,12 @@ def executer(dossier: Path, jour: date, remise: bytes | None, travail: Path, xsd
             if morceaux[0] == "VIRBCL" and len(morceaux) == 4 and morceaux[2].isdigit():
                 cr.bouclage[morceaux[1].lower()] = (int(morceaux[2]), Decimal(int(morceaux[3])) / 100)
 
+    # Rejets du jour : adaptateur d'entrée, contrôle, imputation.
+    rejets = b"".join(p.read_bytes() for p in (t["VIRREJA"], t["VIRREJC"], t["VIRREJI"]) if p.exists())
+    (travail / "VIRREJ.dat").write_bytes(rejets)
+
     # STEP060 : nouvelle génération, seulement si tout s'est bien passé.
+    # Elle range aussi les émis et les rejets du jour, entrées de STEP070.
     if continuer("STEP060") and "STEP050" in cr.etapes:
         numero = int(courant.name[1:]) + 1
         nouvelle = dossier / f"G{numero:04d}"
@@ -179,14 +188,24 @@ def executer(dossier: Path, jour: date, remise: bytes | None, travail: Path, xsd
         shutil.copyfile(t["VIRATT"], provisoire / "VIRATT.dat")
         for nom in ("VIRCAL", "VIRPRM"):
             shutil.copyfile(courant / f"{nom}.dat", provisoire / f"{nom}.dat")
+        shutil.copyfile(t["VIREMI"], provisoire / "VIREMI.dat")
+        shutil.copyfile(travail / "VIRREJ.dat", provisoire / "VIRREJ.dat")
         os.replace(provisoire, nouvelle)
         _basculer(dossier, nouvelle.name)
         cr.generation = nouvelle.name
         cr.etapes["STEP060"] = 0
 
+    # STEP070 : messages ISO 20022 (pacs.008 vers la place, pain.002 aux
+    # clients), lus dans la génération créée. Seule, l'étape se relance sans
+    # rien imputer (sorties.emettre).
+    if continuer("STEP070") and "STEP060" in cr.etapes:
+        emission = sorties.emettre(dossier / cr.generation, jour, travail / "sorties")
+        cr.etapes["STEP070"] = emission.code_retour
+        cr.pacs008, cr.pain002 = emission.pacs008, emission.pain002
+        if emission.message:
+            cr.journal.append(f"VIRADPAC - ERREUR : {emission.message}")
+
     # Sorties du jour.
-    rejets = b"".join(p.read_bytes() for p in (t["VIRREJA"], t["VIRREJC"], t["VIRREJI"]) if p.exists())
-    (travail / "VIRREJ.dat").write_bytes(rejets)
     cr.rejets = lire(travail / "VIRREJ.dat", e.VIRREJ)
     cr.emis = lire(t["VIREMI"], e.VIRTRN)
     cr.entreposes = lire(t["VIRATT"], e.VIRTRN)
@@ -202,7 +221,9 @@ def _demonstration(dossier: Path) -> int:
 
     if dossier.exists():
         shutil.rmtree(dossier)
-    remise = generateur.generer(3, 20, 1)
+    # Graine 39 : un lot émis le 03/12, un le 04/12, un le lundi 07/12 avec un
+    # rejet pour provision insuffisante (et donc un compte rendu pain.002).
+    remise = generateur.generer(3, 20, 39)
     iban = remise.lots[0].iban_donneur
     initialiser(dossier / "etat",
                 comptes=[{"CPT-IBAN": iban, "CPT-STATUT": "O", "CPT-SOLDE": Decimal("1450000.00"),
@@ -224,6 +245,8 @@ def _demonstration(dossier: Path) -> int:
                   f"solde {compte['CPT-SOLDE']:>12}  génération {cr.generation}")
             for r in cr.rejets:
                 print(f"    rejet {r['REJ-E2E-ID'] or r['REJ-MSG-ID']} {r['REJ-CODE-ISO']} {r['REJ-REGLE']}")
+            for chemin in filter(None, [cr.pacs008, *cr.pain002]):
+                print(f"    message {chemin.name}")
             pire, xml = max(pire, cr.code_retour), None
         jour += timedelta(days=1)
     return 0 if pire <= 4 else pire
