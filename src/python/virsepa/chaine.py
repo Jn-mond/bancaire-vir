@@ -212,7 +212,7 @@ def _demonstration(dossier: Path) -> int:
                 calendrier=(date(2026, 11, 1), date(2027, 12, 31)))
     xsd = RACINE / "schemas/EPC132-08_2025_V1.0_pain.001.001.09.xsd"
     jour, xml, pire = date(2026, 12, 2), generateur.vers_xml(remise), 0
-    print(f"Remise {remise.msg_id} : {sum(len(l.transactions) for l in remise.lots)} virements, "
+    print(f"Remise {remise.msg_id} : {sum(len(lot.transactions) for lot in remise.lots)} virements, "
           f"compte {iban}")
     while jour <= date(2026, 12, 7):
         if cal.est_ouvrable(jour):

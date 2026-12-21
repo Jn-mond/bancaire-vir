@@ -8,7 +8,6 @@ Le reste de la conversion est vérifié champ par champ.
 
 from __future__ import annotations
 
-import dataclasses
 import subprocess
 import sys
 from datetime import date
@@ -240,7 +239,7 @@ def test_aller_retour_remise_generee(graine, nb_lots, nb_tx):
     assert resultat.rejets == []
     sources = [(lot, tx) for lot in remise.lots for tx in lot.transactions]
     assert len(resultat.transactions) == len(sources)
-    for (lot, tx), t in zip(sources, resultat.transactions):
+    for (lot, tx), t in zip(sources, resultat.transactions, strict=True):
         assert t["TRN-PMTINF-ID"] == lot.pmtinf_id
         assert t["TRN-DBTR-IBAN"] == lot.iban_donneur
         assert t["TRN-E2E-ID"] == tx.e2e
@@ -277,7 +276,7 @@ def test_le_cobol_relit_le_fichier_produit(tmp_path):
     sortie = subprocess.run([str(RACINE / "build/VIRLECTD")], env=env, capture_output=True,
                             text=True, check=True).stdout.splitlines()
     assert len(sortie) == 4
-    for ligne, t in zip(sortie, resultat.transactions):
+    for ligne, t in zip(sortie, resultat.transactions, strict=True):
         seq, e2e, montant, iban, ville = ligne.split(";")
         assert int(seq) == t["TRN-SEQ"]
         assert e2e.rstrip() == t["TRN-E2E-ID"]

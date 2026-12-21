@@ -21,6 +21,7 @@ La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remi
 2. **Écrire le test d'abord** : cas unitaires COBOL, propriétés Hypothesis, scénarios Gherkin en français étiquetés `@RG-xx`.
 3. **Coder** jusqu'au vert, puis remanier.
 4. **Tracer** : `make trace` produit `docs/tracabilite.md` et échoue si une règle livrée n'a pas de test.
+5. **Livrer** : branche, pull request relue avec CI verte, puis étiquette de version et release GitHub avec ses preuves ([processus de livraison](docs/CONTRIBUER.md), [journal des modifications](CHANGELOG.md)).
 
 ## Arborescence
 

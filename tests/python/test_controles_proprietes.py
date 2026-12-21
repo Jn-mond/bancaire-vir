@@ -47,7 +47,7 @@ def reference_texte(texte: str, identifiant: bool) -> tuple[int, int]:
     st.booleans(),
 )
 def test_jeu_de_caracteres_conforme_a_la_reference(textes, identifiant):
-    for texte, resultat in zip(textes, controler_texte(textes, identifiant)):
+    for texte, resultat in zip(textes, controler_texte(textes, identifiant), strict=True):
         attendu = reference_texte(texte, identifiant)
         assert (resultat.rc, resultat.position) == attendu, texte
         assert resultat.code_iso == ("" if attendu[0] == 0 else "FF01")
@@ -66,7 +66,7 @@ def test_jeu_de_caracteres_conforme_a_la_reference(textes, identifiant):
     )
 )
 def test_format_bic_conforme_au_motif_iso(bics):
-    for bic, resultat in zip(bics, controler_bic(bics)):
+    for bic, resultat in zip(bics, controler_bic(bics), strict=True):
         contenu = bic.rstrip(" ")
         attendu_valide = contenu == "" or MOTIF_BIC.fullmatch(contenu) is not None
         assert resultat.valide == attendu_valide, bic
@@ -78,7 +78,7 @@ def test_format_bic_conforme_au_motif_iso(bics):
 @given(st.lists(st.integers(min_value=0, max_value=99_999_999_999), min_size=1, max_size=20))
 def test_tout_montant_de_0_01_au_maximum_est_accepte_et_zero_refuse(centimes):
     montants = [(f"{c:011d}", " ") for c in centimes]
-    for c, resultat in zip(centimes, controler_montant(montants)):
+    for c, resultat in zip(centimes, controler_montant(montants), strict=True):
         if c == 0:
             assert (resultat.rc, resultat.code_iso) == (31, "AM01")
         else:
