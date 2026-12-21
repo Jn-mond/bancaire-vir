@@ -10,6 +10,7 @@ name: CI
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
   workflow_dispatch:
@@ -22,6 +23,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  titre-pr:
+    # Le titre de la PR devient le message du commit fusionné (squash) : il
+    # suit Conventional Commits, type anglais normalisé et description en
+    # français, par exemple « feat(lot4): sorties pain.002 et pacs.008 ».
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Titre conforme à Conventional Commits
+        env:
+          TITRE: ${{ github.event.pull_request.title }}
+        run: |
+          motif='^(feat|fix|perf|refactor|docs|test|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: .{3,}$'
+          if ! printf '%s' "$TITRE" | grep -Eq "$motif"; then
+            echo "::error::Titre de PR non conforme : « $TITRE »"
+            echo "Attendu : <type>(<portée>): <description>, types $motif"
+            exit 1
+          fi
+          if [ "${#TITRE}" -gt 72 ]; then
+            echo "::error::Titre de PR de ${#TITRE} caractères (72 au plus)"; exit 1
+          fi
+
   construire-et-tester:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

@@ -7,7 +7,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 ### Ajouté
 
 - Processus de développement et de livraison : `docs/CONTRIBUER.md`, modèle de pull request, `CODEOWNERS`, mises à jour Dependabot.
-- Workflow `release.yml` : une release GitHub par étiquette `vX.Y.Z` posée sur `main`, avec la matrice de traçabilité, les rapports de lots et l'archive de la démonstration.
+- Workflow `release.yml`, construire une fois et promouvoir : l'image Docker est construite à partir de l'étiquette `vX.Y.Z` posée sur `main`, publiée sur GHCR avec une attestation de provenance, recettée par son empreinte (non-régression et chaîne de nuit), puis promue en production sans reconstruction après approbation manuelle. La release GitHub porte les preuves.
+- Contrôle du titre de PR au format Conventional Commits (job `titre-pr`), le titre devenant le message du commit fusionné.
 - Contrôle du code Python par ruff (`make lint`), inclus dans `make ci`.
 
 ### Modifié
