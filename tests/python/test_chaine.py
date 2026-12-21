@@ -247,7 +247,7 @@ def test_bouclage_des_totaux(etat, tmp_path):
 
 @pytest.mark.regle("RG-20")
 def test_bouclage_faux_arrete_la_chaine(etat, tmp_path):
-    cr = lancer(etat, tmp_path, remise(tx("E2E-0001", "100.00")), nom="run1", arret_avant="STEP050")
+    lancer(etat, tmp_path, remise(tx("E2E-0001", "100.00")), nom="run1", arret_avant="STEP050")
     travail = tmp_path / "run1"
     (travail / "VIREMI.dat").write_bytes((travail / "VIREMI.dat").read_bytes() * 2)
     env = {"COB_LIBRARY_PATH": str(RACINE / "build")}

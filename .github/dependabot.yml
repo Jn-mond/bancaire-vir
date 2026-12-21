@@ -1,0 +1,28 @@
+# Mises à jour proposées en pull request, chaque lundi : actions GitHub
+# (figées par empreinte dans les workflows), outils Python de test, image
+# Docker de base. Chaque proposition passe la CI comme toute autre PR.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "Dépendances"
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "Dépendances"
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "Dépendances"

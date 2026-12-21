@@ -10,7 +10,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from virsepa import calendrier, enregistrements as e
+from virsepa import calendrier
+from virsepa import enregistrements as e
 
 
 @pytest.mark.regle("RG-16")

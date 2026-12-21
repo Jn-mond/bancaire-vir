@@ -67,8 +67,8 @@ def etape_jour(context, jour):
 
 @given('la remise "{msg_id}" du compte "{compte}" :')
 def etape_remise(context, msg_id, compte):
-    transactions = [Transaction(l["e2e"], l["montant"], l["iban"], "MULLER GMBH",
-                                devise=l["devise"]) for l in context.table]
+    transactions = [Transaction(ligne["e2e"], ligne["montant"], ligne["iban"], "MULLER GMBH",
+                                devise=ligne["devise"]) for ligne in context.table]
     context.remise = (msg_id, compte, transactions)
     context.date_execution = None
 

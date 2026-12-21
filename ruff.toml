@@ -1,0 +1,12 @@
+# Contrôle de style et de qualité du code Python (make lint, intégration continue).
+# Règles : pycodestyle (E, W), pyflakes (F), tri des imports (I), bugbear (B),
+# modernisation (UP). Longueur de ligne : 120, la longueur de fait du code.
+line-length = 120
+target-version = "py312"
+src = ["src/python", "tests/python"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[lint.isort]
+known-first-party = ["virsepa", "conftest", "test_chaine"]

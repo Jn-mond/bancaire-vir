@@ -162,7 +162,8 @@ def ecrire(dispo: tuple[Zone, ...], valeurs: dict) -> bytes:
             chiffres = str(abs(entier))
             if len(chiffres) > z.longueur - 1:
                 raise ValueError(f"{z.nom} : {valeur} ne tient pas en {z.pic}")
-            morceaux.append(("-" if entier < 0 else "+").encode("ascii") + chiffres.zfill(z.longueur - 1).encode("ascii"))
+            signe = "-" if entier < 0 else "+"
+            morceaux.append((signe + chiffres.zfill(z.longueur - 1)).encode("ascii"))
         else:
             entier = int((Decimal(valeur or 0) * (10 ** z.decimales)).to_integral_value(ROUND_DOWN))
             if entier < 0 or len(str(entier)) > z.longueur:
@@ -201,7 +202,7 @@ def copybook(nom: str, dispo: tuple[Zone, ...]) -> str:
         "      *" + "-" * 64,
         f"       01  {nom}-ENR.",
     ]
-    for (debut, fin), z in zip(positions(dispo).values(), dispo):
+    for (debut, fin), z in zip(positions(dispo).values(), dispo, strict=True):
         if z.commentaire:
             lignes.append(f"      *    {debut:03d}-{fin:03d} {z.commentaire}"[:72])
         if z.nature == "S":

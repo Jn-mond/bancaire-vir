@@ -2,6 +2,7 @@
 #
 #   make            compile tout
 #   make test       tests unitaires COBOL, tests de propriétés, Gherkin
+#   make lint       contrôle de style et de qualité du code Python (ruff)
 #   make trace      matrice règles <-> tests (échoue si une règle livrée n'a pas de test)
 #   make ci         tout ce que lance l'intégration continue
 
@@ -26,7 +27,7 @@ export COB_LIBRARY_PATH := $(CURDIR)/$(BUILD)
 # Un fichier produit par une règle en échec est supprimé.
 .DELETE_ON_ERROR:
 
-.PHONY: all test test-cobol test-prop test-gherkin trace ci clean table-iban copybooks remise-demo chaine-demo
+.PHONY: all lint test test-cobol test-prop test-gherkin trace ci clean table-iban copybooks remise-demo chaine-demo
 
 all: $(MODULES) $(TESTPGMS) $(BATCH)
 
@@ -62,10 +63,13 @@ test-prop: all
 test-gherkin: all
 	cd specs && python3 -m behave --format progress --no-capture
 
+lint:
+	python3 -m ruff check src tools tests specs
+
 trace:
 	python3 tools/tracabilite.py
 
-ci: test trace
+ci: lint test trace
 
 # Régénère la table des formats IBAN à partir du registre (voir l'en-tête du script).
 table-iban:

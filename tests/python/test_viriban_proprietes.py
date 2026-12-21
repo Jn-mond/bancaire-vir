@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import re
 import string
-from pathlib import Path
 
 import pytest
 from hypothesis import given, settings
@@ -71,7 +70,7 @@ def test_table_couvre_tous_les_pays_du_registre():
 @settings(max_examples=300, deadline=None)
 @given(st.lists(iban_valide(), min_size=1, max_size=20))
 def test_tout_iban_construit_selon_le_registre_est_accepte(ibans):
-    for iban, resultat in zip(ibans, controler(ibans)):
+    for iban, resultat in zip(ibans, controler(ibans), strict=True):
         assert resultat.valide, iban
         assert resultat.code_iso == ""
         assert schwifty_valide(iban), iban
