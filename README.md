@@ -2,7 +2,7 @@
 
 Projet personnel de démonstration de TRINOVA Consulting, sur données entièrement synthétiques. Ce n'est pas une solution prête pour la production.
 
-La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remise de virements SEPA au format ISO 20022 (pain.001.001.09), applique les règles du dispositif EPC en vigueur, impute les virements acceptés et rend compte des rejets (pain.002.001.10). Chaque règle de gestion est rattachée à son texte officiel et à ses tests.
+La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remise de virements SEPA au format ISO 20022 (pain.001.001.09), applique les règles du dispositif EPC en vigueur, impute les virements acceptés, les émet vers le système de compensation (pacs.008.001.08) et rend compte des rejets au client (pain.002.001.10). Chaque règle de gestion est rattachée à son texte officiel et à ses tests.
 
 ## État d'avancement
 
@@ -12,7 +12,7 @@ La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remi
 | 1 | Socle, contrôles unitaires | Terminé : IBAN, BIC, montant, jeu de caractères |
 | 2 | Adaptateur d'entrée pain.001 | Terminé : schéma EPC, nombre et total déclarés, conversion en VIRTRN |
 | 3 | Moteur COBOL VIRCTL, VIRIMP, VIRBCL et chaîne de nuit | Terminé : 19 règles livrées sur 21, reprise sans double débit, bouclage |
-| 4 | Sorties pain.002 et pacs.008 | À faire |
+| 4 | Sorties pain.002 et pacs.008 | Terminé : comptes rendus des seuls rejets, émission réglée à la date d'exécution, BIC déduit de l'IBAN ; 22 règles livrées sur 22 |
 | 5 | Documentation et publication | À faire |
 
 ## Méthode
@@ -33,8 +33,10 @@ src/cobol/        sous-programmes de contrôle : VIRIBAN (IBAN), VIRBIC (BIC),
 src/copy/         copybooks : paramètres d'appel (suffixe L), table IBAN (VIRIBTB),
                   enregistrements (VIRTRN, VIRREJ, VIRCPT, VIRHIS, VIRMSG, VIRCAL,
                   VIRPRM), tous générés
-src/python/       paquet virsepa : adaptateur ISO 20022, orchestration de la chaîne,
-                  calendrier T2, générateur de remises
+src/python/       paquet virsepa : adaptateurs ISO 20022 d'entrée (remise) et de
+                  sortie (sorties), annuaire des banques, orchestration de la
+                  chaîne, calendrier T2, générateur de remises
+data/ref/         annuaire synthétique des banques VIRBQE (IBAN -> BIC, RG-22)
 jcl/              JCL de référence du job VIRJ0100 pour z/OS (non exécuté)
 schemas/          schémas XSD de l'EPC utilisés (voir SOURCE.md)
 tests/cobol/      tests unitaires COBOL (suffixe UT), pilotes de test (VIRPILOT, VIRLECTD)
@@ -84,30 +86,35 @@ cd /mnt/c/Dev/VirementSepa
 make chaine-demo
 ```
 
-Une remise de 60 virements est reçue le mercredi 2 décembre 2026 ; la chaîne tourne ensuite chaque jour ouvrable T2 jusqu'au lundi 7 décembre. Chaque ligne donne le code retour du job, les virements émis, entreposés et rejetés, le solde du compte débité et la génération créée :
+Une remise de 60 virements est reçue le mercredi 2 décembre 2026 ; la chaîne tourne ensuite chaque jour ouvrable T2 jusqu'au lundi 7 décembre. Chaque ligne donne le code retour du job, les virements émis, entreposés et rejetés, le solde du compte débité et la génération créée, puis les messages ISO 20022 produits :
 
 ```
 02/12/2026 : RC  0  émis  0  entreposés 60  rejetés  0  solde   1450000.00  génération G0002
-03/12/2026 : RC  0  émis 40  entreposés 20  rejetés  0  solde    570791.40  génération G0003
-04/12/2026 : RC  0  émis  0  entreposés 20  rejetés  0  solde    570791.40  génération G0004
-07/12/2026 : RC  4  émis 19  entreposés  0  rejetés  1  solde     24964.01  génération G0005
-    rejet E2E-00001-03-0020 AM04 RG-15
+03/12/2026 : RC  0  émis 20  entreposés 40  rejetés  0  solde    965856.29  génération G0003
+    message pacs008-20261203.xml
+04/12/2026 : RC  0  émis 20  entreposés 20  rejetés  0  solde    392754.45  génération G0004
+    message pacs008-20261204.xml
+07/12/2026 : RC  4  émis 19  entreposés  0  rejetés  1  solde     17527.21  génération G0005
+    rejet E2E-00039-02-0020 AM04 RG-15
+    message pacs008-20261207.xml
+    message pain002-20261207-0001.xml
 ```
 
-Les fichiers de chaque journée restent dans `build/demo/<date>/` et l'état permanent dans `build/demo/etat/G000n/`.
+Les fichiers de chaque journée restent dans `build/demo/<date>/`, ses messages dans `build/demo/<date>/sorties/`, et l'état permanent dans `build/demo/etat/G000n/`.
 
 ## La chaîne VIRJ0100
 
 | Step | Programme | Rôle |
 | --- | --- | --- |
-| STEP010 | VIRADPIN (Python) | pain.001.001.09 → VIRTRN ; RG-01, RG-03 |
+| STEP010 | VIRADPIN (Python) | pain.001.001.09 → VIRTRN ; RG-01, RG-03, RG-22 |
 | STEP020 | tri DFSORT émulé | Remise du jour + virements entreposés arrivés à échéance |
 | STEP030 | VIRCTL | Contrôles RG-02 à RG-17 ; vers l'imputation du jour ou l'entrepôt |
 | STEP040 | VIRIMP | Compte tenu, statut, provision ; débit et historique |
 | STEP050 | VIRBCL | Bouclage en nombre et en montant (RC 16 si faux) |
 | STEP060 | — | Nouvelle génération des fichiers permanents, seulement si tout est juste |
+| STEP070 | VIRADPAC (Python) | pacs.008.001.08 des virements émis (RG-18) ; pain.002.001.10 par remise rejetée (RG-19) |
 
-Codes retour : 0 normal, 4 rejets présents, 12 erreur technique, 16 bouclage faux. Après un incident, on relance le job entier : rien n'est imputé deux fois (ADR 0005).
+Codes retour : 0 normal, 4 rejets présents, 12 erreur technique, 16 bouclage faux. Après un incident avant STEP060, on relance le job entier : rien n'est imputé deux fois (ADR 0005). Après un incident dans STEP070, on relance cette étape seule : elle relit la génération du jour et redonne les mêmes messages (ADR 0007).
 
 ## Références
 

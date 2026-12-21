@@ -178,6 +178,39 @@ def test_devise_non_controlee_par_le_schema_transmise_au_moteur():
     assert resultat.transactions[0]["TRN-CCY"] == "USD"
 
 
+# --- RG-22 : BIC du bénéficiaire déductible de l'IBAN ---------------------------
+
+@pytest.mark.regle("RG-22")
+def test_iban_seul_d_une_banque_inconnue_rejete_avant_le_moteur():
+    remise = remise_type()
+    remise.lots[0].transactions[1].iban = "NL91ABNA0417164300"
+    resultat = convertir_remise(remise)
+    [rejet] = resultat.rejets
+    assert (rejet.niveau, rejet.code, rejet.regle) == ("T", "RC01", "RG-22")
+    assert (rejet.pmtinf_id, rejet.seq, rejet.e2e) == ("LOT-2026-12-02-01", 2, "FAC-2026-0119")
+    assert (rejet.montant, rejet.nb_tx) == (Decimal("89.90"), 1)
+    assert [t["TRN-SEQ"] for t in resultat.transactions] == [1, 3, 4]
+    assert resultat.code_retour == 4
+
+
+@pytest.mark.regle("RG-22")
+def test_bic_fourni_par_le_client_dispense_de_l_annuaire():
+    remise = remise_type()
+    remise.lots[0].transactions[1].iban = "NL91ABNA0417164300"
+    remise.lots[0].transactions[1].bic = "ABNANL2A"
+    resultat = convertir_remise(remise)
+    assert resultat.rejets == [] and len(resultat.transactions) == 4
+
+
+@pytest.mark.regle("RG-22")
+def test_iban_mal_forme_laisse_au_controle_rg07():
+    """Un IBAN à clé fausse n'est pas jugé ici : VIRCTL le rejettera AC01."""
+    remise = remise_type()
+    remise.lots[0].transactions[1].iban = "FR1420041010050500013M02607"
+    resultat = convertir_remise(remise)
+    assert resultat.rejets == [] and len(resultat.transactions) == 4
+
+
 # --- Conversion champ par champ ----------------------------------------------
 
 def test_conversion_champ_par_champ():

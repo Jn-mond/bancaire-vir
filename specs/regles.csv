@@ -6,7 +6,7 @@ RG-04;PmtMtd TRF, SvcLvl SEPA, ChrgBr SLEV (assuré par le schéma EPC);2;livree
 RG-05;Devise EUR uniquement;3;livree
 RG-06;Montant de 0,01 à 999 999 999,99 euros, deux décimales au plus;1;livree
 RG-07;IBAN du bénéficiaire valide (registre, structure, clé MOD 97-10);1;livree
-RG-08;IBAN du donneur d'ordre valide et tenu par la banque;1-3;livree
+RG-08;IBAN du donneur d'ordre valide et tenu par la banque;1 et 3;livree
 RG-09;Compte du donneur d'ordre ouvert et non bloqué;3;livree
 RG-10;BIC de 8 ou 11 caractères au format ISO 9362;1;livree
 RG-11;Noms présents, 70 caractères au plus (assuré par le schéma EPC);2;livree
@@ -16,7 +16,8 @@ RG-14;Pas de doublon de transaction sur 30 jours;3;livree
 RG-15;Provision suffisante;3;livree
 RG-16;Date d'exécution, jours ouvrables T2 et horizon d'entreposage;3;livree
 RG-17;Adresse structurée ou hybride, non structurée jusqu'à date paramétrée;3;livree
-RG-18;Date de règlement et délai d'exécution;4;a_faire
-RG-19;pain.002 pour les seuls rejets;4;a_faire
+RG-18;Date de règlement et délai d'exécution;4;livree
+RG-19;pain.002 pour les seuls rejets;4;livree
 RG-20;Bouclage des totaux;3;livree
 RG-21;Reprise sans double imputation;3;livree
+RG-22;BIC de la banque du bénéficiaire déductible de l'IBAN (IBAN seul);4;livree

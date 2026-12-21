@@ -5,7 +5,10 @@ Règles appliquées ici (dossier de spécifications, section 5) :
          l'EPC (EPC132-08 2025) ; sinon tout le fichier est rejeté (FF01) ;
   RG-03  le nombre (NbOfTxs) et le total (CtrlSum) déclarés égalent le
          contenu : au niveau du lot, le lot est rejeté ; au niveau de
-         l'en-tête de groupe, tout le fichier (AM18 nombre, AM10 total).
+         l'en-tête de groupe, tout le fichier (AM18 nombre, AM10 total) ;
+  RG-22  un virement « IBAN seul » (sans BIC de la banque du bénéficiaire)
+         dont l'IBAN est bien formé mais d'une banque absente de l'annuaire
+         est rejeté (RC01) : le pacs.008 exige ce BIC (ADR 0007).
 Les autres règles relèvent du moteur COBOL. L'adaptateur ne décide rien
 d'autre : il transporte les données et signale ce que les zones fixes ne
 peuvent pas porter (TRN-AMT-FLAG, TRN-NOM-FLAG).
@@ -26,6 +29,7 @@ from pathlib import Path
 
 from lxml import etree
 
+from virsepa import annuaire
 from virsepa import enregistrements as e
 
 NS = {"p": "urn:iso:std:iso:20022:tech:xsd:pain.001.001.09"}
@@ -156,6 +160,13 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
         }
         for tx in transactions:
             seq += 1
+            iban_benef = _texte(tx, "p:CdtrAcct/p:Id/p:IBAN")
+            if (not _texte(tx, "p:CdtrAgt/p:FinInstnId/p:BICFI") and annuaire.iban_bien_forme(iban_benef)
+                    and annuaire.bic_de(iban_benef) is None):  # RG-22
+                resultat.rejets.append(Rejet("T", "RC01", "RG-22", msg_id=msg_id, pmtinf_id=pmtinf_id,
+                                             seq=seq, e2e=_texte(tx, "p:PmtId/p:EndToEndId"),
+                                             montant=montants[tx], nb_tx=1))
+                continue
             montant, indic = _montant(_texte(tx, "p:Amt/p:InstdAmt"))
             nom_benef = _texte(tx, "p:Cdtr/p:Nm")
             adr_c = _adresse(tx.find("p:Cdtr", NS))
