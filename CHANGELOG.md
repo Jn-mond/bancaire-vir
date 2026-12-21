@@ -6,6 +6,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ### Ajouté
 
+- Lot 4, sorties ISO 20022 (STEP070, VIRADPAC) : pacs.008.001.08 des virements émis, réglés à la date d'exécution (RG-18) ; un pain.002.001.10 par remise rejetée, aucun pour une remise acceptée (RG-19). Messages validés contre les schémas EPC, étape relançable seule à l'identique.
+- RG-22, BIC de la banque du bénéficiaire déduit de l'IBAN par un annuaire synthétique (`data/ref/VIRBQE.csv`) : un IBAN seul vers une banque inconnue est rejeté RC01 avant tout débit (ADR 0007). 22 règles livrées sur 22.
 - Processus de développement et de livraison : `docs/CONTRIBUER.md`, modèle de pull request, `CODEOWNERS`, mises à jour Dependabot.
 - Workflow `release.yml`, construire une fois et promouvoir : l'image Docker est construite à partir de l'étiquette `vX.Y.Z` posée sur `main`, publiée sur GHCR avec une attestation de provenance, recettée par son empreinte (non-régression et chaîne de nuit), puis promue en production sans reconstruction après approbation manuelle. La release GitHub porte les preuves.
 - Contrôle du titre de PR au format Conventional Commits (job `titre-pr`), le titre devenant le message du commit fusionné.

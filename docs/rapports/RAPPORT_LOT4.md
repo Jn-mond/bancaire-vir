@@ -26,6 +26,7 @@
 | Vert | 111 tests Python réussis dès le premier passage après écriture de `sorties.py`, `annuaire.py`, du contrôle RG-22 et du branchement STEP070 |
 | Ajout | Fonctionnalité Gherkin des sorties (5 scénarios) |
 | Remaniement | La remise de démonstration (graine 1) ne montrait plus de rejet, puisque les tirages du générateur avaient changé. Graine 39 retenue, qui couvre les trois jours d'émission et un rejet AM04 |
+| Remaniement (contrôle ruff du processus de livraison) | Le jeu d'essai de la chaîne (état initial, remises, lancement) quitte `test_chaine.py` pour `tests/python/jeu_essai.py`, et la fixture `etat` passe dans `conftest.py` : `test_sorties.py` n'importe plus une fixture d'un autre module de tests |
 
 ## Résultats
 
@@ -50,6 +51,6 @@
 ## Points non vérifiés
 
 - Le STEP070 du JCL VIRJ0100 n'a été exécuté sur aucun z/OS (même réserve que pour le lot 3).
-- Lot 4 vérifié dans le conteneur Docker ci-dessus. Pas encore passé par l'intégration continue GitHub Actions : les changements ne sont ni validés (commit) ni envoyés.
+- Lot 4 vérifié dans le conteneur Docker ci-dessus, après remise à jour sur `main` (processus de livraison, #1). Passage par l'intégration continue GitHub Actions et livraison en version 0.4.0 à faire par la pull request du lot.
 - Le dossier de spécifications du lot 0 n'était pas disponible : RG-18 et RG-19 ont été précisées dans l'ADR 0007 d'après leur libellé et les textes de l'EPC. Il faut reporter ces précisions, et la nouvelle règle RG-22, dans le dossier (version 1.1).
 - Hors périmètre, noté pour le lot 5 : adresse complète dans le pacs.008 (VIRTRN ne garde que ville et pays), heure limite de réception, circuit interne pour les virements « on-us ».

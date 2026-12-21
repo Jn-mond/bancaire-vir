@@ -39,8 +39,9 @@ class Banque:
 @cache
 def _charger(chemin: Path = ANNUAIRE) -> dict[tuple[str, str], Banque]:
     with open(chemin, encoding="utf-8", newline="") as f:
-        return {(l["pays"], l["code_banque"]): Banque(l["pays"], l["code_banque"], l["bic"], l["nom"])
-                for l in csv.DictReader(f, delimiter=";")}
+        lignes = csv.DictReader(f, delimiter=";")
+        annuaire = [Banque(ligne["pays"], ligne["code_banque"], ligne["bic"], ligne["nom"]) for ligne in lignes]
+    return {(b.pays, b.code): b for b in annuaire}
 
 
 def banques(pays: str) -> list[Banque]:

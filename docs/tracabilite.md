@@ -1,6 +1,6 @@
 # Matrice de traçabilité règles ↔ tests
 
-Générée par `tools/tracabilite.py` le 20/12/2026.
+Générée par `tools/tracabilite.py` le 21/12/2026.
 
 | Règle | Libellé | Lot | Statut | COBOL | Propriétés | Gherkin |
 | --- | --- | --- | --- | --- | --- | --- |

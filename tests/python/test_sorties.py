@@ -6,7 +6,7 @@
          retenue, qui est un jour ouvrable T2 et tient le délai D+1.
 
 Les messages sont validés contre les schémas de l'EPC. Les tests reprennent
-l'état initial et les remises de test_chaine (mercredi 2 décembre 2026).
+l'état initial et les remises du jeu d'essai commun (jeu_essai.py) (mercredi 2 décembre 2026).
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from hypothesis import strategies as st
 from lxml import etree
 
 from conftest import RACINE
-from test_chaine import BENEF_BE, DONNEUR, IBAN_DONNEUR, J, etat, lancer, remise, tx  # noqa: F401
+from jeu_essai import BENEF_BE, DONNEUR, IBAN_DONNEUR, J, lancer, remise, tx
 from virsepa import calendrier as cal
 from virsepa import generateur, sorties
 from virsepa.chaine import generation_courante
