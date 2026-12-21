@@ -49,7 +49,7 @@ docker run --rm -v "$PWD:/app" bancaire-vir make chaine-demo
    - `image-docker`, qui construit l'image et y lance `make ci`.
 
    La matrice de traçabilité et les fichiers de la démonstration sont publiés comme artefacts de l'exécution.
-4. Revue de code : le responsable du projet (`CODEOWNERS`) approuve. Une revue automatique (`/code-review`) peut la précéder, mais ne la remplace pas. Les remarques sont traitées par de nouveaux commits, pas par réécriture de l'historique pendant la revue.
+4. Revue de code : le responsable du projet (`CODEOWNERS`) relit et approuve. Tant qu'il est le seul contributeur, GitHub ne lui permet pas d'approuver ses propres PR : la relecture est alors tracée par une revue automatique (`/code-review`) dont les constats sont traités dans la PR, et par son commentaire de validation avant la fusion. Les remarques sont traitées par de nouveaux commits, pas par réécriture de l'historique pendant la revue.
 5. Fusion par « Squash and merge » pour un incrément, par « Rebase and merge » pour un lot dont les commits racontent les étapes. La branche est supprimée après la fusion.
 
 ## 6. Versions et livraison
@@ -70,7 +70,7 @@ Une étiquette publiée n'est jamais déplacée ni supprimée. Une erreur se cor
 
 Réglages faits par le responsable du projet dans *Settings*. Ils ne se versionnent pas dans le dépôt.
 
-- *Branches* : règle de protection (ou *ruleset*) sur `main` qui exige une PR, une approbation et la revue du propriétaire du code (`CODEOWNERS`). Elle exige aussi que les contrôles `construire-et-tester` et `image-docker` réussissent, sur une branche à jour, et que les conversations soient résolues. Elle interdit le force-push et la suppression, y compris aux administrateurs.
+- *Branches* : règle de protection (ou *ruleset*) sur `main` qui exige une PR, la réussite des contrôles `construire-et-tester` et `image-docker` sur une branche à jour, et la résolution des conversations. Elle interdit le force-push et la suppression, y compris aux administrateurs. Le nombre d'approbations exigé reste à 0 tant que le responsable du projet est seul ; il passe à 1, avec la revue obligatoire du propriétaire du code (`CODEOWNERS`), dès qu'un second contributeur arrive.
 - *Tags* : règle qui protège `v*` contre la suppression et la mise à jour.
 - *Actions* : permissions du `GITHUB_TOKEN` en lecture seule par défaut (le workflow de release demande lui-même l'écriture).
 - *Code security* : alertes et mises à jour de sécurité Dependabot activées, détection des secrets (*secret scanning*) et protection à l'envoi (*push protection*) activées.
