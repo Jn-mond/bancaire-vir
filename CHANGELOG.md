@@ -4,6 +4,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.4.0] - 2026-12-21
+
+Lot 4 : sorties ISO 20022 et processus de livraison. Première version livrée par le circuit construction, recette, production.
+
 ### Ajouté
 
 - Lot 4, sorties ISO 20022 (STEP070, VIRADPAC) : pacs.008.001.08 des virements émis, réglés à la date d'exécution (RG-18) ; un pain.002.001.10 par remise rejetée, aucun pour une remise acceptée (RG-19). Messages validés contre les schémas EPC, étape relançable seule à l'identique.
@@ -33,7 +37,8 @@ Lot 2 : adaptateur d'entrée pain.001.001.09 (schéma EPC, nombre et total décl
 
 Lots 0 et 1 : socle, contrôles unitaires COBOL de l'IBAN, du BIC, du montant et du jeu de caractères. Version antérieure au processus de livraison : pas de release GitHub.
 
-[Non publié]: https://github.com/Jn-mond/bancaire-vir/compare/v0.3.0...HEAD
+[Non publié]: https://github.com/Jn-mond/bancaire-vir/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Jn-mond/bancaire-vir/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Jn-mond/bancaire-vir/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Jn-mond/bancaire-vir/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Jn-mond/bancaire-vir/releases/tag/v0.1.0
