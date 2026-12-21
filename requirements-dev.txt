@@ -1,6 +1,6 @@
 # Outils de test de BANCAIRE-VIR (versions vérifiées le 01/12/2026)
 pytest==9.1.1
-hypothesis==6.170.27
+hypothesis==6.177.1
 behave==1.3.3
 schwifty==2026.11.4
 lxml==6.1.3
