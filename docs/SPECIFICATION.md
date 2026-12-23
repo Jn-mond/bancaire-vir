@@ -30,7 +30,7 @@ Chaque règle renvoie à l'un de ces textes. Les versions de R1 à R10 ont été
 | --- | --- | --- | --- | --- |
 | R1 | SEPA Credit Transfer Scheme Rulebook 2025 (EPC125-05) | EPC | v1.2, en vigueur depuis le 30/09/2026 ; règles lues dans la v1.0, changements lus dans l'annexe IV de la v1.2 | Montant, euro, délai, IBAN, BIC, motifs de rejet, adresses |
 | R2 | SCT Customer-to-PSP Implementation Guidelines 2025 (EPC132-08) | EPC | v1.0 du 28/11/2024, en vigueur le 05/10/2025 | Messages pain.001.001.09 et pain.002.001.10, jeu de caractères, longueurs, codes de statut |
-| R3 | Guidance on Reason Codes for SCT R-transactions (EPC135-18) | EPC | v6.0 du 28/11/2024 | Codes ISO de rejet et leur usage |
+| R3 | Guidance on Reason Codes for SCT R-transactions (EPC135-18) | EPC | v6.1 du 30/09/2026 | Codes ISO de rejet et leur usage |
 | R4 | SCT Inter-PSP Implementation Guidelines 2025 (EPC115-06) | EPC | v1.0 du 28/11/2024, en vigueur le 05/10/2025 | Message pacs.008.001.08 |
 | R5 | IBAN Registry, norme ISO 13616 | SWIFT | Données reprises par le paquet schwifty, version figée (ADR 0003) ; comparées au fichier de SWIFT le 23/12/2026 | Longueur et structure de l'IBAN par pays |
 | R6 | Règlement (UE) n° 260/2012 | Parlement européen et Conseil | 14/03/2012, modifié par R7 | IBAN obligatoire, format XML ; IBAN seul suffisant (art. 5, § 7) |
@@ -145,7 +145,7 @@ Vingt-deux règles, chacune rattachée à sa source. « Choix projet » signale 
 | --- | --- | --- | --- | --- |
 | RG-01 | Fichier | Le fichier est conforme au schéma de l'EPC pour le pain.001.001.09, sans DTD | Rejet du fichier entier, FF01 | R2, R3, ADR 0004 et 0008 |
 | RG-02 | Fichier | MsgId unique pour l'émetteur pendant la période de conservation. L'émetteur est le compte débité du premier lot reçu | Rejet de la remise entière, AM05 | R2, R3 ; durée et émetteur : choix projet, ADR 0006 et 0010 |
-| RG-03 | Lot | NbOfTxs et CtrlSum égaux au nombre et à la somme des virements, pour chaque lot et pour la remise | Rejet du lot, ou de la remise si l'écart est dans l'en-tête : AM18 (nombre), AM10 (somme) | R2, R10 ; rejet du lot : choix projet |
+| RG-03 | Lot | NbOfTxs et CtrlSum égaux au nombre et à la somme des virements, pour chaque lot et pour la remise | Rejet du lot, ou de la remise si l'écart est dans l'en-tête : AM19 (nombre) ou AM16 (somme) pour la remise, AM20 (nombre) ou AM17 (somme) pour le lot | R2, R10, ADR 0014 ; rejet du lot : choix projet |
 | RG-04 | Lot | PmtMtd = TRF ; SvcLvl = SEPA ; ChrgBr = SLEV s'il est présent. Assuré par le schéma | Rejet de la remise, FF01 | R2, ADR 0004 |
 | RG-05 | Virement | Devise EUR uniquement | AM03 | R1 § 2.4, R2, R10 |
 | RG-06 | Virement | Montant de 0,01 à 999 999 999,99 euros, deux décimales au plus. Assuré par le schéma ; SPVIRMNT en seconde barrière | Rejet de la remise, FF01. Seconde barrière : AM01 si zéro, AM02 au-delà du maximum, FF01 au-delà de deux décimales | R1 AT-T002, R2, R10 ; FF01 : choix projet |
@@ -164,7 +164,7 @@ Vingt-deux règles, chacune rattachée à sa source. « Choix projet » signale 
 | RG-19 | Compte rendu | Un pain.002 par remise qui a des rejets, aucun sinon. Statut RJCT et code motif obligatoires ; références du client rendues à l'identique, espaces de bord compris | Message invalide : code 12, aucun message émis | R2 § 2.2, ADR 0007 et 0012 |
 | RG-20 | Contrôle | Bouclage, en nombre et en montant (détail ci-dessous) | Code 16, arrêt de la chaîne | Choix projet, ADR 0008, 0011 et 0012 |
 | RG-21 | Reprise | La relance d'un traitement interrompu, ou d'une remise déjà traitée, ne produit aucune seconde imputation | Pas de rejet propre : les générations protègent la relance, RG-02 et RG-14 la remise renvoyée | Choix projet, ADR 0005 |
-| RG-22 | Virement | Si le client ne donne que l'IBAN, le BIC de la banque du bénéficiaire se déduit de l'annuaire. Un BIC fourni a priorité | RC01, avant tout débit | R6 art. 5 § 7, R4, ADR 0007 |
+| RG-22 | Virement | Si le client ne donne que l'IBAN, le BIC de la banque du bénéficiaire se déduit de l'annuaire. Un BIC fourni a priorité | RC04, avant tout débit | R6 art. 5 § 7, R4, R10, ADR 0007 et 0014 |
 
 ### Ordre des contrôles
 
@@ -198,7 +198,7 @@ Limite : deux erreurs qui se compensent exactement dans la même remise ne serai
 
 ## 6. Codes de rejet
 
-Chaque rejet porte deux informations : le code ISO, destiné au client dans le pain.002, et le numéro de règle, destiné au support et aux tests. Quinze codes sont employés, quatre sont réservés.
+Chaque rejet porte deux informations : le code ISO, destiné au client dans le pain.002, et le numéro de règle, destiné au support et aux tests. Dix-huit codes sont employés, quatre sont réservés.
 
 Liste « EPC » : code prévu par R2 § 2.2.2. Liste « ISO » : autre code que R2 autorise quand la banque du donneur d'ordre rejette elle-même.
 
@@ -207,15 +207,18 @@ Liste « EPC » : code prévu par R2 § 2.2.2. Liste « ISO » : autre code que 
 | FF01 | Invalid File Format | RG-01, RG-04, RG-06, RG-10, RG-11, RG-12, RG-13 | EPC |
 | AM05 | Duplication | RG-02, RG-14 | EPC |
 | AC01 | Incorrect Account Number | RG-07, RG-08 | EPC |
-| RC01 | Bank Identifier Incorrect | RG-10, RG-22 | EPC |
+| RC01 | Bank Identifier Incorrect | RG-10 | EPC |
 | RR02 | Missing Debtor Name Or Address | RG-11, RG-17 | EPC |
 | RR03 | Missing Creditor Name Or Address | RG-11, RG-17 | EPC |
 | AM01 | Zero Amount | RG-06 | ISO |
 | AM02 | Not Allowed Amount | RG-06 | ISO |
 | AM03 | Not Allowed Currency | RG-05 | ISO |
 | AM04 | Insufficient Funds | RG-15 | ISO |
-| AM10 | Invalid Control Sum | RG-03 | ISO |
-| AM18 | Invalid Number Of Transactions | RG-03 | ISO |
+| AM16 | Invalid Group Control Sum | RG-03 | ISO |
+| AM17 | Invalid Payment Info Control Sum | RG-03 | ISO |
+| AM19 | Invalid Group Number Of Transactions | RG-03 | ISO |
+| AM20 | Invalid Payment Info Number Of Transactions | RG-03 | ISO |
+| RC04 | Invalid Creditor Bank Identifier | RG-22 | ISO |
 | DT01 | Invalid Date | RG-16 | ISO |
 | AC04 | Closed Account Number | RG-09 | ISO (l'EPC le réserve aux retours) |
 | AC06 | Blocked Account | RG-09 | ISO (l'EPC le réserve aux retours) |
@@ -395,7 +398,7 @@ Les rapports de tests sont dans `docs/rapports/`, le détail des versions dans l
 La version 1.0 prévoyait six travaux. Quatre ont été faits le 23/12/2026 :
 
 - compilation avec Visual COBOL : résultats et écarts dans l'ADR 0002, à refaire à chaque lot ;
-- liste ISO des codes (R10) : les 19 codes de la section 6 y figurent, tous en vigueur ; un point reste à décider, ci-dessous ;
+- liste ISO des codes (R10) : tous les codes de la section 6 y figurent, en vigueur ; ceux de RG-03 et RG-22 ont été remplacés par des codes plus précis (ADR 0014) ;
 - annexe IV du rulebook v1.2 (R1) : aucun effet sur les règles ;
 - registre IBAN (R5) : 89 pays comparés, longueur et structure, aucun écart.
 
@@ -404,7 +407,6 @@ Restent la vérification du bénéficiaire, dont seule l'analyse d'impact est fa
 | Sujet | Situation | Suite |
 | --- | --- | --- |
 | Vérification du bénéficiaire (R7, R14 à R17) | Obligatoire depuis le 09/10/2025, absente de la chaîne. [Analyse d'impact](analyses/VERIFICATION_BENEFICIAIRE.md) faite : la vérification suit le dépôt de la remise, donc en amont de la chaîne de nuit | Service de vérification dans un périmètre à part ; ici, une règle qui applique les décisions et rejette les virements écartés |
-| Codes ISO plus précis (R10) | La liste officielle réserve AM18 au cas où le niveau de l'erreur est inconnu ; la chaîne le connaît. RC01 y désigne un BIC mal formé ; RG-22 l'emploie pour une banque inconnue, sans BIC fourni | Décider : AM16 et AM19 pour la remise, AM17 et AM20 pour le lot ; RC04 pour RG-22 |
 | Test sans règle | Un test Python qui ne cite aucune règle ne bloque pas la CI | Exiger une règle, ou une étiquette « technique » |
 | z/OS | Aucun JCL exécuté | Trouver un environnement |
 | Fin des adresses non structurées | Date non fixée par l'EPC | Mettre à jour `PRM-FIN-ADR-NS` à sa publication |
@@ -425,8 +427,9 @@ Restent la vérification du bénéficiaire, dont seule l'analyse d'impact est fa
 | 23/12/2026 | RG-17 | Une adresse non structurée est refusée dès le jour de la date de fin |
 | 23/12/2026 | RG-15 | Les virements entreposés passent avant la remise du jour |
 | 23/12/2026 | RG-06 | Un montant nul rejette la remise, FF01 |
+| 23/12/2026 | RG-03, RG-22 | Le code ISO le plus précis que la chaîne puisse établir |
 
-Les décisions d'architecture et d'interprétation sont dans les ADR 0001 à 0013.
+Les décisions d'architecture et d'interprétation sont dans les ADR 0001 à 0014.
 
 ### Conventions de nommage
 

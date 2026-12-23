@@ -181,7 +181,7 @@ def test_deux_lots_du_meme_nom_rendus_tous_les_deux(etat, tmp_path):
     cr = lancer(etat, tmp_path, generateur.vers_xml(Remise("M1", lots, DONNEUR)))
     [rendu] = cr.pain002
     assert textes(rendu, "OrgnlPmtInfId") == ["L1", "L1", "L1"]
-    assert textes(rendu, "Cd") == ["AM18", "AM10", "AM04"]
+    assert textes(rendu, "Cd") == ["AM20", "AM17", "AM04"]
     assert textes(rendu, "OrgnlEndToEndId") == ["E3"]
 
 

@@ -64,6 +64,6 @@ Fonctionnalité: Comptes rendus aux clients et émission vers la place
       | e2e           | montant | iban                   | devise |
       | FAC-2026-0118 | 1250.00 | NL91ABNA0417164300     | EUR    |
     Quand la chaîne de nuit s'exécute
-    Alors le virement "FAC-2026-0118" est rejeté avec le code "RC01" et la règle "RG-22"
+    Alors le virement "FAC-2026-0118" est rejeté avec le code "RC04" et la règle "RG-22"
     Et le solde du compte "FR1420041010050500013M02606" est de 10000.00 EUR
-    Et le compte rendu de la remise "VIR-2026-12-02-0001" rejette le virement "FAC-2026-0118" avec le code "RC01"
+    Et le compte rendu de la remise "VIR-2026-12-02-0001" rejette le virement "FAC-2026-0118" avec le code "RC04"

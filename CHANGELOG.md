@@ -4,11 +4,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Modifié
+
+- Codes de rejet plus précis dans les pain.002 (ADR 0014). RG-03 : AM19 (nombre) et AM16 (somme) pour la remise, AM20 et AM17 pour le lot, à la place d'AM18 et AM10. RG-22 : RC04, banque du bénéficiaire inconnue, à la place de RC01. Adapter un logiciel qui lit les anciens codes. Les virements rejetés restent les mêmes.
+
 ### Documentation
 
 - Analyse d'impact de la vérification du bénéficiaire, à partir du règlement (UE) 2024/886, des réponses de la Commission européenne et des documents de l'EPC et du CFONB : `docs/analyses/VERIFICATION_BENEFICIAIRE.md`.
 - `CONTRIBUER.md` : la règle GitHub des étiquettes `v*` interdit aussi leur création.
-- Sources officielles relues : liste ISO des codes de rejet, annexe IV du rulebook SCT v1.2, registre IBAN de SWIFT. Aucun écart sur les règles ni sur la table IBAN ; des codes plus précis restent à décider (dossier de spécifications, section 11).
+- Sources officielles relues : liste ISO des codes de rejet, annexe IV du rulebook SCT v1.2, registre IBAN de SWIFT. Aucun écart sur les règles ni sur la table IBAN ; des codes de rejet plus précis ont été adoptés (ADR 0014).
 
 ## [0.5.2] - 2026-12-23
 

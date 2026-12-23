@@ -2,7 +2,7 @@
 
 RG-01 : remise conforme au schéma XSD de l'EPC, sinon rejet du fichier (FF01).
 RG-03 : nombre et total déclarés égaux au contenu, sinon rejet du lot
-        (ou du fichier pour l'en-tête de groupe) avec AM18 ou AM10.
+        (ou du fichier pour l'en-tête de groupe) avec AM20 ou AM17 (AM19 ou AM16).
 Le reste de la conversion est vérifié champ par champ.
 """
 
@@ -110,7 +110,7 @@ def test_nombre_declare_faux_rejet_du_seul_lot():
     remise.lots[1].nb_tx_declare = 3
     resultat = convertir_remise(remise)
     [rejet] = resultat.rejets
-    assert (rejet.niveau, rejet.code, rejet.regle) == ("L", "AM18", "RG-03")
+    assert (rejet.niveau, rejet.code, rejet.regle) == ("L", "AM20", "RG-03")
     assert rejet.pmtinf_id == "LOT-2026-12-02-02"
     assert rejet.nb_tx == 2 and rejet.montant == Decimal("4085.37")
     assert [t["TRN-PMTINF-ID"] for t in resultat.transactions] == ["LOT-2026-12-02-01"] * 2
@@ -122,17 +122,17 @@ def test_total_declare_faux_rejet_du_lot():
     remise = remise_type()
     remise.lots[0].total_declare = "1339.91"
     [rejet] = convertir_remise(remise).rejets
-    assert (rejet.niveau, rejet.code, rejet.pmtinf_id) == ("L", "AM10", "LOT-2026-12-02-01")
+    assert (rejet.niveau, rejet.code, rejet.pmtinf_id) == ("L", "AM17", "LOT-2026-12-02-01")
 
 
 @pytest.mark.regle("RG-03")
 def test_en_tete_de_groupe_faux_rejet_du_fichier():
     resultat = convertir_remise(remise_type(nb_tx_declare=5))
     [rejet] = resultat.rejets
-    assert (rejet.niveau, rejet.code) == ("F", "AM18")
+    assert (rejet.niveau, rejet.code) == ("F", "AM19")
     assert resultat.transactions == []
     resultat = convertir_remise(remise_type(total_declare="5000.00"))
-    assert [(r.niveau, r.code) for r in resultat.rejets] == [("F", "AM10")]
+    assert [(r.niveau, r.code) for r in resultat.rejets] == [("F", "AM16")]
 
 
 @pytest.mark.regle("RG-03")
@@ -186,7 +186,7 @@ def test_iban_seul_d_une_banque_inconnue_rejete_avant_le_moteur():
     remise.lots[0].transactions[1].iban = "NL91ABNA0417164300"
     resultat = convertir_remise(remise)
     [rejet] = resultat.rejets
-    assert (rejet.niveau, rejet.code, rejet.regle) == ("T", "RC01", "RG-22")
+    assert (rejet.niveau, rejet.code, rejet.regle) == ("T", "RC04", "RG-22")
     assert (rejet.pmtinf_id, rejet.seq, rejet.e2e) == ("LOT-2026-12-02-01", 2, "FAC-2026-0119")
     assert (rejet.montant, rejet.nb_tx) == (Decimal("89.90"), 1)
     assert [t["TRN-SEQ"] for t in resultat.transactions] == [1, 3, 4]

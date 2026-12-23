@@ -114,9 +114,22 @@ def test_lot_rejete_par_l_adaptateur(etat, tmp_path):
     [document] = pain002(cr)
     [lot] = document.findall("p:CstmrPmtStsRpt/p:OrgnlPmtInfAndSts", P2)
     assert lot.findtext("p:PmtInfSts", namespaces=P2) == "RJCT"
-    assert lot.findtext("p:StsRsnInf/p:Rsn/p:Cd", namespaces=P2) == "AM18"
+    assert lot.findtext("p:StsRsnInf/p:Rsn/p:Cd", namespaces=P2) == "AM20"
     assert lot.findtext("p:OrgnlNbOfTxs", namespaces=P2) == "1"
     assert lot.findall("p:TxInfAndSts", P2) == []
+
+
+@pytest.mark.regle("RG-19", "RG-03")
+@pytest.mark.parametrize("faux, code", [({"nb_tx_declare": 2}, "AM19"), ({"total_declare": "99.00"}, "AM16")])
+def test_en_tete_faux_rendu_au_niveau_du_groupe(etat, tmp_path, faux, code):
+    lot = Lot("LOT-01", J, DONNEUR, IBAN_DONNEUR, [tx("E2E-0001", "100.00")], bic_donneur="TRNVFRP0")
+    cr = lancer(etat, tmp_path, generateur.vers_xml(Remise("VIR-2026-12-02-0001", [lot], DONNEUR, **faux)))
+    assert cr.emis == []
+    [document] = pain002(cr)
+    groupe = document.find("p:CstmrPmtStsRpt/p:OrgnlGrpInfAndSts", P2)
+    assert groupe.findtext("p:GrpSts", namespaces=P2) == "RJCT"
+    assert groupe.findtext("p:StsRsnInf/p:Rsn/p:Cd", namespaces=P2) == code
+    assert document.findall("p:CstmrPmtStsRpt/p:OrgnlPmtInfAndSts", P2) == []
 
 
 @pytest.mark.regle("RG-19", "RG-01")
@@ -157,7 +170,7 @@ def test_rejet_rg22_rendu_au_client(etat, tmp_path):
                                        tx("E2E-0002", "50.00")))
     assert len(cr.emis) == 1
     [document] = pain002(cr)
-    assert textes(document, ".//p:TxInfAndSts/p:StsRsnInf/p:Rsn/p:Cd", P2) == ["RC01"]
+    assert textes(document, ".//p:TxInfAndSts/p:StsRsnInf/p:Rsn/p:Cd", P2) == ["RC04"]
 
 
 # --- RG-18 : pacs.008, date de règlement et délai d'exécution --------------------
