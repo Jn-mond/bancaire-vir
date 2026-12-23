@@ -26,6 +26,6 @@ Il faut un orchestrateur qui :
 
 - Un arrêt avant le step 060, quelle qu'en soit la cause, laisse la génération (0) intacte : on relance la chaîne entière et rien n'est imputé deux fois. C'est vérifié par un test pytest et un scénario Gherkin (RG-21).
 - Un bouclage faux (RC 16) empêche la création de la génération : les soldes ne bougent pas.
-- L'historique VIRHIS grandit d'une génération à l'autre ; VIRCTL n'en charge que la période de recherche des doublons. Sa purge relève du lot 5.
+- L'historique VIRHIS grandit d'une génération à l'autre ; VIRCTL n'en charge que la période de recherche des doublons. Sa purge relève du lot 5 (faite : ADR 0011).
 - Les zones signées (soldes) sont en `SIGN LEADING SEPARATE` : lisibles et portables. Sur z/OS, une banque les stockerait plutôt en `COMP-3` ; le passage ne touche que les copybooks générés.
 - Option écartée : simuler les GDG par des suffixes de fichier dans un même dossier. Le dossier par génération rend la bascule atomique et la relecture d'une journée simple.

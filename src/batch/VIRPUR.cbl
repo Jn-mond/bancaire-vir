@@ -1,0 +1,216 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. VIRPUR.
+      *----------------------------------------------------------------*
+      * BANCAIRE-VIR - PURGE DE L'HISTORIQUE (STEP045 DE VIRJ0100)
+      *
+      * SEPARE L'HISTORIQUE EN DEUX, SANS RIEN SUPPRIMER (ADR 0011) :
+      *   - VIRHISN GARDE LES VIREMENTS QUE LA RECHERCHE DES DOUBLONS
+      *     (RG-14) PEUT ENCORE LIRE : AGE <= PRM-DUREE-DOUBLON, COMME
+      *     DANS VIRCTL ;
+      *   - VIRHISA RECOIT LES AUTRES, POUR ARCHIVAGE.
+      * L'ORDRE ET LE CONTENU DES ENREGISTREMENTS NE CHANGENT PAS :
+      * VIRBCL LE VERIFIE A L'ETAPE SUIVANTE.
+      *
+      * ENTREES : VIRPRM  PARAMETRES DU JOUR
+      *           VIRHIS  HISTORIQUE DE LA VEILLE
+      *           VIRHISJ HISTORIQUE DU JOUR (VIRIMP)
+      * SORTIES : VIRHISN NOUVELLE GENERATION DE L'HISTORIQUE
+      *           VIRHISA VIREMENTS ARCHIVES CE JOUR
+      * CODE RETOUR : 0 NORMAL, 12 ERREUR TECHNIQUE.
+      *----------------------------------------------------------------*
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT F-PRM  ASSIGN TO VIRPRM  ORGANIZATION IS SEQUENTIAL
+                  FILE STATUS IS FS-PRM.
+           SELECT F-HIS  ASSIGN TO VIRHIS  ORGANIZATION IS SEQUENTIAL
+                  FILE STATUS IS FS-HIS.
+           SELECT F-HISJ ASSIGN TO VIRHISJ ORGANIZATION IS SEQUENTIAL
+                  FILE STATUS IS FS-HISJ.
+           SELECT F-HISN ASSIGN TO VIRHISN ORGANIZATION IS SEQUENTIAL
+                  FILE STATUS IS FS-HISN.
+           SELECT F-HISA ASSIGN TO VIRHISA ORGANIZATION IS SEQUENTIAL
+                  FILE STATUS IS FS-HISA.
+       DATA DIVISION.
+       FILE SECTION.
+       FD  F-PRM  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
+                  RECORD CONTAINS 80 CHARACTERS.
+           COPY VIRPRM.
+       FD  F-HIS  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
+                  RECORD CONTAINS 200 CHARACTERS.
+       01  HIS-ENR-F                PIC X(200).
+       FD  F-HISJ RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
+                  RECORD CONTAINS 200 CHARACTERS.
+       01  HISJ-ENR-F               PIC X(200).
+       FD  F-HISN RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
+                  RECORD CONTAINS 200 CHARACTERS.
+       01  HISN-ENR-F               PIC X(200).
+       FD  F-HISA RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
+                  RECORD CONTAINS 200 CHARACTERS.
+       01  HISA-ENR-F               PIC X(200).
+       WORKING-STORAGE SECTION.
+       01  FS-PRM                   PIC X(2).
+       01  FS-HIS                   PIC X(2).
+       01  FS-HISJ                  PIC X(2).
+       01  FS-HISN                  PIC X(2).
+       01  FS-HISA                  PIC X(2).
+       01  W-RC                     PIC 9(2) VALUE 0.
+           88 W-ERREUR-TECHNIQUE    VALUE 12.
+       01  W-FICHIER                PIC X(8).
+       01  W-STATUT                 PIC X(2).
+           88 W-STATUT-OK           VALUE '00'.
+           88 W-STATUT-FIN          VALUE '10'.
+       COPY VIRHIS.
+       01  W-DATE-LUE               PIC 9(8).
+       01  W-JOUR                   PIC S9(9) COMP.
+       01  W-JOUR-TRT               PIC S9(9) COMP.
+       01  W-ANCIENNETE             PIC S9(9) COMP.
+       01  W-COMPTEURS.
+           05 W-NB-LUS              PIC 9(7) VALUE 0.
+           05 W-NB-GARDES           PIC 9(7) VALUE 0.
+           05 W-NB-ARCHIVES         PIC 9(7) VALUE 0.
+       PROCEDURE DIVISION.
+       0000-PRINCIPAL.
+           PERFORM 1000-INITIALISER
+           IF NOT W-ERREUR-TECHNIQUE
+              PERFORM 2000-TRIER-HISTORIQUE
+           END-IF
+           IF NOT W-ERREUR-TECHNIQUE
+              PERFORM 3000-TRIER-JOURNEE
+           END-IF
+           PERFORM 8000-TERMINER
+           MOVE W-RC TO RETURN-CODE
+           GOBACK.
+
+       1000-INITIALISER.
+           OPEN INPUT  F-PRM F-HIS F-HISJ
+                OUTPUT F-HISN F-HISA
+           IF FS-PRM NOT = '00' OR FS-HIS NOT = '00'
+              OR FS-HISJ NOT = '00' OR FS-HISN NOT = '00'
+              OR FS-HISA NOT = '00'
+              DISPLAY 'VIRPUR - ERREUR A L''OUVERTURE DES FICHIERS'
+              SET W-ERREUR-TECHNIQUE TO TRUE
+           ELSE
+              READ F-PRM
+              IF FS-PRM = '00'
+                 PERFORM 1100-LIRE-PARAMETRES
+              ELSE
+                 DISPLAY 'VIRPUR - VIRPRM ABSENT OU ILLISIBLE '
+                         FS-PRM
+                 SET W-ERREUR-TECHNIQUE TO TRUE
+              END-IF
+           END-IF.
+
+       1100-LIRE-PARAMETRES.
+           MOVE 'VIRPRM' TO W-FICHIER
+           IF PRM-DATE-TRT IS NUMERIC AND PRM-DUREE-DOUBLON IS NUMERIC
+              MOVE PRM-DATE-TRT TO W-DATE-LUE
+              PERFORM 1200-CONVERTIR-DATE
+              MOVE W-JOUR TO W-JOUR-TRT
+           ELSE
+              PERFORM 9300-DONNEE-INVALIDE
+           END-IF.
+
+      *    DATE AAAAMMJJ DE W-DATE-LUE EN NUMERO DE JOUR DANS W-JOUR.
+      *    UNE DATE IMPOSSIBLE REND 12 : ELLE FAUSSERAIT LA PURGE.
+       1200-CONVERTIR-DATE.
+           COMPUTE W-JOUR = FUNCTION INTEGER-OF-DATE (W-DATE-LUE)
+           IF W-JOUR NOT > 0
+              PERFORM 9300-DONNEE-INVALIDE
+           END-IF.
+
+       2000-TRIER-HISTORIQUE.
+           READ F-HIS INTO VIRHIS-ENR
+           PERFORM UNTIL FS-HIS NOT = '00' OR W-ERREUR-TECHNIQUE
+              MOVE 'VIRHIS' TO W-FICHIER
+              PERFORM 4000-CLASSER-UN-VIREMENT
+              READ F-HIS INTO VIRHIS-ENR
+           END-PERFORM
+           MOVE 'VIRHIS' TO W-FICHIER
+           MOVE FS-HIS   TO W-STATUT
+           PERFORM 9000-VERIFIER-FIN.
+
+       3000-TRIER-JOURNEE.
+           READ F-HISJ INTO VIRHIS-ENR
+           PERFORM UNTIL FS-HISJ NOT = '00' OR W-ERREUR-TECHNIQUE
+              MOVE 'VIRHISJ' TO W-FICHIER
+              PERFORM 4000-CLASSER-UN-VIREMENT
+              READ F-HISJ INTO VIRHIS-ENR
+           END-PERFORM
+           MOVE 'VIRHISJ' TO W-FICHIER
+           MOVE FS-HISJ   TO W-STATUT
+           PERFORM 9000-VERIFIER-FIN.
+
+      *    UN VIREMENT POSTERIEUR A LA DATE DE TRAITEMENT PROUVE QUE LA
+      *    CHAINE REVIENT EN ARRIERE : DES VIREMENTS DEJA ARCHIVES
+      *    MANQUERAIENT A LA RECHERCHE DES DOUBLONS.
+       4000-CLASSER-UN-VIREMENT.
+           ADD 1 TO W-NB-LUS
+           IF HIS-DATE-TRT IS NUMERIC
+              MOVE HIS-DATE-TRT TO W-DATE-LUE
+           ELSE
+              MOVE 0 TO W-DATE-LUE
+           END-IF
+           PERFORM 1200-CONVERTIR-DATE
+           SUBTRACT W-JOUR FROM W-JOUR-TRT GIVING W-ANCIENNETE
+           EVALUATE TRUE
+              WHEN W-ERREUR-TECHNIQUE
+                 CONTINUE
+              WHEN W-ANCIENNETE < 0
+                 DISPLAY 'VIRPUR - HISTORIQUE POSTERIEUR A LA DATE DE '
+                         'TRAITEMENT ' HIS-DATE-TRT
+                 SET W-ERREUR-TECHNIQUE TO TRUE
+              WHEN W-ANCIENNETE <= PRM-DUREE-DOUBLON
+                 WRITE HISN-ENR-F FROM VIRHIS-ENR
+                 MOVE 'VIRHISN' TO W-FICHIER
+                 MOVE FS-HISN   TO W-STATUT
+                 PERFORM 9100-VERIFIER-ECRITURE
+                 ADD 1 TO W-NB-GARDES
+              WHEN OTHER
+                 WRITE HISA-ENR-F FROM VIRHIS-ENR
+                 MOVE 'VIRHISA' TO W-FICHIER
+                 MOVE FS-HISA   TO W-STATUT
+                 PERFORM 9100-VERIFIER-ECRITURE
+                 ADD 1 TO W-NB-ARCHIVES
+           END-EVALUATE.
+
+       8000-TERMINER.
+           DISPLAY 'VIRPUR;LUS;' W-NB-LUS
+           DISPLAY 'VIRPUR;GARDES;' W-NB-GARDES
+           DISPLAY 'VIRPUR;ARCHIVES;' W-NB-ARCHIVES
+           CLOSE F-PRM F-HIS F-HISJ F-HISN F-HISA
+           MOVE 'VIRHISN' TO W-FICHIER
+           MOVE FS-HISN   TO W-STATUT
+           PERFORM 9200-VERIFIER-FERMETURE
+           MOVE 'VIRHISA' TO W-FICHIER
+           MOVE FS-HISA   TO W-STATUT
+           PERFORM 9200-VERIFIER-FERMETURE.
+
+      *----------------------------------------------------------------*
+      * CONTROLE DES ENTREES-SORTIES. SEUL LE STATUT 10 TERMINE UNE
+      * LECTURE, SEUL LE STATUT 00 VALIDE UNE ECRITURE.
+      *----------------------------------------------------------------*
+       9000-VERIFIER-FIN.
+           IF NOT W-STATUT-FIN AND NOT W-ERREUR-TECHNIQUE
+              DISPLAY 'VIRPUR - ERREUR DE LECTURE ' W-FICHIER
+                      ' STATUT ' W-STATUT
+              SET W-ERREUR-TECHNIQUE TO TRUE
+           END-IF.
+
+       9100-VERIFIER-ECRITURE.
+           IF NOT W-STATUT-OK
+              DISPLAY 'VIRPUR - ERREUR D''ECRITURE ' W-FICHIER
+                      ' STATUT ' W-STATUT
+              SET W-ERREUR-TECHNIQUE TO TRUE
+           END-IF.
+
+       9200-VERIFIER-FERMETURE.
+           IF NOT W-STATUT-OK AND NOT W-ERREUR-TECHNIQUE
+              DISPLAY 'VIRPUR - ERREUR DE FERMETURE ' W-FICHIER
+                      ' STATUT ' W-STATUT
+              SET W-ERREUR-TECHNIQUE TO TRUE
+           END-IF.
+
+       9300-DONNEE-INVALIDE.
+           DISPLAY 'VIRPUR - DONNEE INVALIDE DANS ' W-FICHIER
+           SET W-ERREUR-TECHNIQUE TO TRUE.

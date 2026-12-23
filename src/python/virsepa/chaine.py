@@ -6,6 +6,7 @@ Les étapes reprennent celles du JCL de référence (jcl/VIRJ0100.jcl) :
   STEP020  concaténation : VIRTRN du jour + entrepôt de la veille
   STEP030  VIRCTL    contrôles, dates, entreposage (COBOL)
   STEP040  VIRIMP    imputation sur le fichier des comptes (COBOL)
+  STEP045  VIRPUR    purge de l'historique : gardé ou archivé (COBOL)
   STEP050  VIRBCL    contrôle de bouclage (COBOL)
   STEP060  validation : nouvelle génération des fichiers permanents
   STEP070  VIRADPAC  messages ISO 20022 : pacs.008 et pain.002 (Python)
@@ -188,7 +189,7 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
     courant = dossier / generation_courante(dossier)
     t = {nom: travail / f"{nom}.dat" for nom in (
         "VIRTRNR", "VIRREJA", "VIRRCU", "VIRTRN", "VIRPRM", "VIRVAL", "VIRATT", "VIRREJC", "VIRMSGN",
-        "VIRCPTN", "VIRHISJ", "VIREMI", "VIRREJI")}
+        "VIRCPTN", "VIRHISJ", "VIREMI", "VIRREJI", "VIRHISN", "VIRHISA")}
 
     def continuer(etape: str) -> bool:
         if etape == arret_avant or cr.code_retour > 4:
@@ -206,6 +207,16 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
                              "le convertir par python -m virsepa.reprise (ADR 0009)") from erreur
         if nom == "VIRCPT" and not donnees:  # sinon tout serait rejeté AC01
             raise ValueError(f"{courant / nom}.dat : aucun compte")
+
+    # La génération garde la date de son traitement. Revenir avant elle
+    # cacherait des doublons : la purge a archivé des virements (ADR 0011).
+    [parametres] = lire(courant / "VIRPRM.dat", e.VIRPRM)
+    date_trt = int(jour.strftime("%Y%m%d"))
+    derniere = parametres["PRM-DATE-TRT"]
+    if date_trt < derniere:
+        raise ValueError(f"date de traitement {jour:%d/%m/%Y} antérieure au dernier passage "
+                         f"({derniere % 100:02d}/{derniere // 100 % 100:02d}/{derniere // 10000})")
+    parametres["PRM-DATE-TRT"] = date_trt
 
     # STEP010 : adaptateur d'entrée.
     if remise is None:
@@ -231,8 +242,7 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
         for debut in range(0, len(entrepot), taille):
             entrepot[debut + POS_ORIGINE] = ord("E")
         t["VIRTRN"].write_bytes(t["VIRTRNR"].read_bytes() + bytes(entrepot))
-        [prm] = lire(courant / "VIRPRM.dat", e.VIRPRM)
-        prm["PRM-DATE-TRT"] = int(jour.strftime("%Y%m%d"))
+        prm = dict(parametres)
         if fin_adresses_non_structurees:
             prm["PRM-FIN-ADR-NS"] = int(fin_adresses_non_structurees.strftime("%Y%m%d"))
         ecrire(t["VIRPRM"], e.VIRPRM, [prm])
@@ -251,10 +261,16 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
             "VIRCPTN": t["VIRCPTN"], "VIRHISJ": t["VIRHISJ"], "VIREMI": t["VIREMI"],
             "VIRREJI": t["VIRREJI"]}, cr)
 
+    if continuer("STEP045"):
+        cr.etapes["STEP045"] = _lancer("VIRPUR", {
+            "VIRPRM": t["VIRPRM"], "VIRHIS": courant / "VIRHIS.dat", "VIRHISJ": t["VIRHISJ"],
+            "VIRHISN": t["VIRHISN"], "VIRHISA": t["VIRHISA"]}, cr)
+
     if continuer("STEP050"):
         cr.etapes["STEP050"] = _lancer("VIRBCL", {
             "VIRTRN": t["VIRTRN"], "VIREMI": t["VIREMI"], "VIRATT": t["VIRATT"],
             "VIRREJC": t["VIRREJC"], "VIRREJI": t["VIRREJI"], "VIRHISJ": t["VIRHISJ"],
+            "VIRHIS": courant / "VIRHIS.dat", "VIRHISN": t["VIRHISN"], "VIRHISA": t["VIRHISA"],
             "VIRCPT": courant / "VIRCPT.dat", "VIRCPTN": t["VIRCPTN"]}, cr)
         for ligne in cr.journal:
             morceaux = ligne.split(";")
@@ -266,15 +282,17 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
     (travail / "VIRREJ.dat").write_bytes(rejets)
 
     # STEP060 : nouvelle génération, seulement si tout s'est bien passé.
-    # Elle range aussi les émis et les rejets du jour, entrées de STEP070.
+    # Elle range aussi les virements archivés ce jour, et les émis et les
+    # rejets du jour, entrées de STEP070.
     if "STEP050" in cr.etapes and continuer("STEP060"):
         cr.generation = publier(dossier, {
             "VIRCPT": t["VIRCPTN"].read_bytes(),
-            "VIRHIS": (courant / "VIRHIS.dat").read_bytes() + t["VIRHISJ"].read_bytes(),
+            "VIRHIS": t["VIRHISN"].read_bytes(),
+            "VIRHISA": t["VIRHISA"].read_bytes(),
             "VIRMSG": t["VIRMSGN"].read_bytes(),
             "VIRATT": t["VIRATT"].read_bytes(),
             "VIRCAL": (courant / "VIRCAL.dat").read_bytes(),
-            "VIRPRM": (courant / "VIRPRM.dat").read_bytes(),
+            "VIRPRM": e.ecrire(e.VIRPRM, parametres),
             "VIREMI": t["VIREMI"].read_bytes(),
             "VIRREJ": (travail / "VIRREJ.dat").read_bytes()})
         cr.etapes["STEP060"] = 0

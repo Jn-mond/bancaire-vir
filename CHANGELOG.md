@@ -11,11 +11,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 - Adresse complète du donneur d'ordre et du bénéficiaire, du pain.001 au pacs.008 : tous les champs admis par l'EPC. Seuls la ville et le pays étaient gardés.
 - `virsepa.reprise` et son JCL de référence `VIRJ0090` : conversion de l'entrepôt des versions 0.4.x.
 - Marque de format dans chaque enregistrement VIRTRN : un fichier d'une autre version est refusé.
+- Purge de l'historique (`VIRPUR`, STEP045) : les virements de plus de 30 jours passent de `VIRHIS` à l'archive `VIRHISA` de la génération du jour. VIRBCL vérifie qu'aucun n'est perdu ni changé (ADR 0011).
 
 ### Modifié
 
 - RG-02 : une remise rejetée en entier par RG-03 ou RG-22 est retenue. Le client doit la renvoyer sous un nouveau `MsgId`, sinon elle est rejetée AM05 (ADR 0010). Un fichier hors schéma (RG-01) n'est pas retenu.
 - `python -m virsepa.remise` écrit un fichier de plus, `VIRRCU`.
+- Une date de traitement antérieure au dernier passage est refusée (code 12) : après une purge, un doublon pourrait passer.
 - VIRTRN passe de 610 à 2 000 octets.
 - RG-12 contrôle toutes les zones d'adresse, et plus seulement la ville : une rue avec un caractère hors du jeu EPC (`é`, `&`) fait rejeter le virement (FF01).
 - Sous-programmes `VIRBIC`, `VIRCAR`, `VIRIBAN` et `VIRMNT` : codes retour nommés (niveaux 88 des copybooks d'interface) et préfixe `L-` pour la `LOCAL-STORAGE`. Aucun changement de résultat.
