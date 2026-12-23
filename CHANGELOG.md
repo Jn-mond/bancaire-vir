@@ -31,6 +31,8 @@ Défauts de la version 0.4.0 (ADR 0008) :
 - Deux clients employant le même identifiant de remise pouvaient recevoir un compte rendu commun. VIRREJ passe à 190 octets pour les séparer : terminer la chaîne en cours avant d'installer cette version.
 - STEP070 : fichier absent signalé, messages écrits tous ou aucun, messages périmés retirés.
 - Une coupure juste avant la bascule de génération bloquait toutes les relances ; deux chaînes simultanées pouvaient partir des mêmes soldes.
+- Une coupure de courant pouvait laisser des fichiers vides dans la génération active ; un fichier des comptes vide était accepté.
+- Un schéma XSD abîmé faisait planter la chaîne au lieu de rendre 12 ; le `MsgId` d'une remise non conforme pouvait être perdu ou lu dans un commentaire.
 - L'annuaire refusait des IBAN en minuscules que VIRIBAN accepte (RG-22) ; un texte trop long était tronqué sans erreur.
 
 ## [0.4.0] - 2026-12-21

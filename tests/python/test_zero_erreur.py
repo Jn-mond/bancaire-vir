@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import fcntl
 import os
+import re
 import resource
 import signal
 import subprocess
@@ -460,3 +461,66 @@ def test_rejet_d_origine_inconnue_n_est_pas_emis():
     rejet = e.lire(e.VIRREJ, e.ecrire(e.VIRREJ, {"REJ-MSG-ID": "M", "REJ-NIVEAU": "F", "REJ-CODE-ISO": "AM05"}))
     with pytest.raises(sorties.ErreurEmission, match="origine"):
         sorties.pain002([rejet], J, 2)
+
+
+# --- Relecture avant livraison --------------------------------------------------------
+
+@pytest.mark.parametrize("programme", ["VIRCTL", "VIRIMP", "VIRBCL"])
+def test_longueur_declaree_dans_chaque_fd(programme):
+    """RECORD CONTAINS doit valoir la longueur de l'enregistrement qui suit.
+    GnuCOBOL laisse passer un écart ; Enterprise COBOL peut le refuser."""
+    source = (RACINE / "src" / "batch" / f"{programme}.cbl").read_text(encoding="utf-8")
+    fichiers = re.findall(r"FD +(\S+) +RECORDING MODE IS F +RECORD CONTAINS (\d+) CHARACTERS\.\s+"
+                          r"(?:COPY (\w+)\.|01 +\S+ +PIC X\((\d+)\)\.)", source)
+    assert len(fichiers) == source.count(" FD ")
+    for nom, declaree, copybook, zone in fichiers:
+        reelle = e.longueur(e.DISPOSITIONS[copybook]) if copybook else int(zone)
+        assert int(declaree) == reelle, nom
+
+
+@pytest.mark.regle("RG-21")
+def test_donnees_sur_disque_avant_la_bascule(etat, tmp_path, monkeypatch):
+    """Si le disque ne confirme pas l'écriture, la génération n'est pas activée."""
+    def panne(_descripteur):
+        raise OSError("disque en panne")
+    monkeypatch.setattr(chaine.os, "fsync", panne)
+    cr = lancer(etat, tmp_path, remise(tx("E1", "1.00")))
+    assert cr.etapes["STEP060"] == 12 and cr.generation is None
+    assert generation_courante(etat) == "G0001"
+
+
+def test_fichier_des_comptes_vide_refuse(etat, tmp_path):
+    (etat / "G0001" / "VIRCPT.dat").write_bytes(b"")
+    cr = lancer(etat, tmp_path, remise(tx("E1", "1.00")))
+    assert cr.code_retour == 12 and cr.generation is None
+    assert "VIRCPT" in "\n".join(cr.journal)
+
+
+def test_schema_abime_rend_12(etat, tmp_path):
+    abime = tmp_path / "abime.xsd"
+    abime.write_text("<xs:schema")
+    cr = chaine.executer(etat, J, remise(tx("E1", "1.00")), tmp_path / "run", abime)
+    assert cr.code_retour == 12 and cr.generation is None
+
+
+@pytest.mark.regle("RG-18", "RG-19")
+def test_schema_de_sortie_abime_rend_12(etat, tmp_path, monkeypatch):
+    lancer(etat, tmp_path, remise(tx("E1", "1.00")))
+    abime = tmp_path / "abime.xsd"
+    abime.write_text("<xs:schema")
+    monkeypatch.setattr(sorties, "XSD_PACS008", abime)
+    assert sorties.emettre(etat / "G0002", J, tmp_path / "relance").code_retour == 12
+
+
+@pytest.mark.regle("RG-01")
+@pytest.mark.parametrize("brut, attendu", [
+    (b"<!-- <MsgId>ANCIEN</MsgId> --><MsgId>NOUVEAU</MsgId>", "NOUVEAU"),
+    (b"<MsgId>" + "é".encode() * 30 + b"</MsgId>", "é" * 30),
+    (b"<MsgId>" + b"X" * 40 + b"</MsgId>", "X" * 35),
+])
+def test_msgid_d_une_remise_non_conforme(brut, attendu):
+    xml = remise(tx("E1", "1.00"), msg_id="REF")
+    assert xml.count(b"<MsgId>REF</MsgId>") == 1
+    xml = xml.replace(b"<MsgId>REF</MsgId>", brut).replace(b"<PmtMtd>TRF</PmtMtd>", b"<PmtMtd>ZZZ</PmtMtd>")
+    [rejet] = convertir(xml, XSD).rejets
+    assert (rejet.code, rejet.msg_id) == ("FF01", attendu)

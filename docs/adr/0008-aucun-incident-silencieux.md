@@ -27,7 +27,7 @@ Une relecture complète de la version 0.4.0 a montré que la chaîne pouvait ren
 6. **Identifiants des messages.** Le numéro de génération entre dans les `MsgId` et `TxId` (`TRNV-SCT-20261202-0002`) et dans les noms de fichier : deux passages le même jour ne produisent plus deux messages de même identifiant. Une relance de STEP070 sur la même génération redonne les mêmes octets.
 7. **STEP070 écrit tous les messages ou aucun**, et retire les messages périmés d'un passage précédent de la même génération.
 8. **Le XML d'entrée est lu sans commentaire ni instruction de traitement.** Un fichier avec une DTD est rejeté (FF01, RG-01).
-9. **Une seule chaîne à la fois** sur un même état, par un verrou du système. Une génération restée d'une coupure avant la bascule est remplacée.
+9. **Une seule chaîne à la fois** sur un même état, par un verrou du système. Une génération restée d'une coupure avant la bascule est remplacée. Les fichiers sont forcés sur le disque avant la bascule, et un fichier des comptes vide est refusé.
 10. **Compilation avec `-debug`** : débordements d'indice et zones non numériques arrêtent le programme au lieu de donner un résultat faux.
 
 11. **Un client ne voit jamais les références d'un autre.** Deux clients peuvent employer le même `MsgId`. VIRREJ passe de 150 à 190 octets et porte l'origine du virement et le compte débité : les rejets sortis de l'entrepôt donnent un pain.002 par compte. STEP070 refuse un VIRREJ sans origine, donc un fichier de la version précédente.
@@ -43,6 +43,7 @@ VIRREJ change de longueur. Il ne sert qu'à STEP070 de la même génération : t
 ## Limites connues
 
 - Une remise qui débite plusieurs comptes d'un même client donne, pour ses virements entreposés, un pain.002 par compte et non un seul : la banque n'a pas encore de référentiel client pour les réunir.
+- Un virement entreposé rejeté le jour même où le client en renvoie un identique bloque aussi le second (AM05, RG-14) : le client peut le renvoyer le lendemain. Le choix évite tout double paiement.
 - La chaîne n'interdit pas de passer une date antérieure au dernier passage.
 - Une remise rejetée en entier avant VIRCTL n'enregistre pas son `MsgId` (ADR 0007, décision 5).
 - Aucune erreur matérielle de lecture n'a été simulée ; les tests coupent les fichiers et limitent la taille d'écriture.

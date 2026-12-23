@@ -324,7 +324,7 @@ def emettre(generation: Path, jour: date, sortie: Path) -> Emission:
         messages = {f"pacs008-{suffixe}.xml": message_pacs} if message_pacs else {}
         messages |= {f"pain002-{suffixe}-{n:04d}.xml": xml for n, (_, xml) in enumerate(comptes_rendus, start=1)}
         _ecrire(sortie, messages, f"pa*-{suffixe}*.xml")
-    except (ErreurEmission, OSError, ValueError) as erreur:
+    except (ErreurEmission, OSError, ValueError, etree.LxmlError) as erreur:
         return Emission(code_retour=12, message=str(erreur))
     alertes = [alerte for v in emis if (alerte := retard(v))]
     return Emission(code_retour=4 if alertes else 0, alertes=alertes,

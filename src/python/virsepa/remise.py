@@ -104,9 +104,16 @@ def _date(texte: str) -> int:
     return int("".join(trouve.groups())) if trouve else 99991231
 
 
-def _rejet_fichier(xml: bytes, code: str, regle: str) -> Conversion:
-    trouve = re.search(rb"<(?:\w+:)?MsgId>([^<]{1,35})</(?:\w+:)?MsgId>", xml)
-    msg_id = html.unescape(trouve.group(1).decode("utf-8", "replace")).strip() if trouve else ""
+def _rejet_fichier(xml: bytes, code: str, regle: str, document=None) -> Conversion:
+    """Rejet de tout le fichier. Le MsgId vient du document s'il est bien
+    formé, sinon d'une recherche dans le texte brut."""
+    if document is not None:
+        noeud = next(document.iter("{*}MsgId"), None)
+        msg_id = "" if noeud is None else "".join(noeud.itertext())
+    else:
+        trouve = re.search(rb"<(?:\w+:)?MsgId>([^<]*)</(?:\w+:)?MsgId>", re.sub(rb"(?s)<!--.*?-->", b"", xml))
+        msg_id = html.unescape(trouve.group(1).decode("utf-8", "replace")) if trouve else ""
+    msg_id = msg_id.strip()[:35].rstrip()
     return Conversion(rejets=[Rejet("F", code, regle, msg_id=msg_id)])
 
 
@@ -129,10 +136,10 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
         return _rejet_fichier(xml, "FF01", "RG-01")
     # Un message ISO 20022 n'a pas de DTD ; ses entités fausseraient les valeurs.
     if document.getroottree().docinfo.internalDTD is not None:
-        return _rejet_fichier(xml, "FF01", "RG-01")
+        return _rejet_fichier(xml, "FF01", "RG-01", document)
     schema = etree.XMLSchema(etree.parse(str(chemin_xsd)))
     if not schema.validate(document):
-        return _rejet_fichier(xml, "FF01", "RG-01")
+        return _rejet_fichier(xml, "FF01", "RG-01", document)
 
     initiation = document.find("p:CstmrCdtTrfInitn", NS)
     msg_id = _texte(initiation, "p:GrpHdr/p:MsgId")
@@ -220,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
         resultat = convertir(xml, args.xsd)
         args.virtrn.write_bytes(b"".join(e.ecrire(e.VIRTRN, t) for t in resultat.transactions))
         args.virrej.write_bytes(b"".join(r.enregistrement() for r in resultat.rejets))
-    except (OSError, ValueError, etree.XMLSchemaParseError) as erreur:
+    except (OSError, ValueError, etree.LxmlError) as erreur:
         print(f"VIRADPIN - ERREUR TECHNIQUE : {erreur}", file=sys.stderr)
         return 12
     print(f"VIRADPIN - {len(resultat.transactions)} transaction(s), {len(resultat.rejets)} rejet(s)")

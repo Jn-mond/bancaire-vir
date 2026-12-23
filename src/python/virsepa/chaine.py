@@ -33,6 +33,8 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+from lxml import etree
+
 from virsepa import calendrier as cal
 from virsepa import enregistrements as e
 from virsepa import sorties
@@ -82,9 +84,21 @@ def generation_courante(dossier: Path) -> str:
     return (dossier / "COURANT").read_text().strip()
 
 
+def _synchroniser(chemin: Path) -> None:
+    """Attend que le disque ait reçu le fichier (ou les entrées du dossier) :
+    sans cela, une coupure de courant peut laisser des fichiers vides derrière
+    un pointeur COURANT déjà basculé."""
+    descripteur = os.open(chemin, os.O_RDONLY)
+    try:
+        os.fsync(descripteur)
+    finally:
+        os.close(descripteur)
+
+
 def _basculer(dossier: Path, generation: str) -> None:
     temporaire = dossier / "COURANT.tmp"
     temporaire.write_text(generation + "\n")
+    _synchroniser(temporaire)
     os.replace(temporaire, dossier / "COURANT")
 
 
@@ -131,7 +145,7 @@ def executer(dossier: Path, jour: date, remise: bytes | None, travail: Path, xsd
             except BlockingIOError as erreur:
                 raise OSError(f"une chaîne est déjà en cours sur {dossier}") from erreur
             _derouler(cr, dossier, jour, remise, xsd, arret_avant, fin_adresses_non_structurees)
-    except (OSError, ValueError) as erreur:
+    except (OSError, ValueError, etree.LxmlError) as erreur:
         cr.etapes[cr.en_cours] = 12
         cr.journal.append(f"{cr.en_cours} - ERREUR : {erreur}")
     return cr
@@ -152,7 +166,9 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
         return True
 
     for nom, dispo in PERMANENTS.items():
-        e.octets_fichier(dispo, courant / f"{nom}.dat")
+        donnees = e.octets_fichier(dispo, courant / f"{nom}.dat")
+        if nom == "VIRCPT" and not donnees:  # sinon tout serait rejeté AC01
+            raise ValueError(f"{courant / nom}.dat : aucun compte")
 
     # STEP010 : adaptateur d'entrée.
     if remise is None:
@@ -230,7 +246,10 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
         # jamais désignée, et le verrou garantit que personne ne s'en sert.
         if nouvelle.exists():
             shutil.rmtree(nouvelle)
+        for chemin in (*provisoire.iterdir(), provisoire):
+            _synchroniser(chemin)
         os.replace(provisoire, nouvelle)
+        _synchroniser(dossier)
         _basculer(dossier, nouvelle.name)
         cr.generation = nouvelle.name
         cr.etapes["STEP060"] = 0
