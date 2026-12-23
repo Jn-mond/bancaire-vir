@@ -14,10 +14,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ### Modifié
 
+- RG-02 : une remise rejetée en entier par RG-03 ou RG-22 est retenue. Le client doit la renvoyer sous un nouveau `MsgId`, sinon elle est rejetée AM05 (ADR 0010). Un fichier hors schéma (RG-01) n'est pas retenu.
+- `python -m virsepa.remise` écrit un fichier de plus, `VIRRCU`.
 - VIRTRN passe de 610 à 2 000 octets.
 - RG-12 contrôle toutes les zones d'adresse, et plus seulement la ville : une rue avec un caractère hors du jeu EPC (`é`, `&`) fait rejeter le virement (FF01).
 - Sous-programmes `VIRBIC`, `VIRCAR`, `VIRIBAN` et `VIRMNT` : codes retour nommés (niveaux 88 des copybooks d'interface) et préfixe `L-` pour la `LOCAL-STORAGE`. Aucun changement de résultat.
 - `BLOCK CONTAINS 0 RECORDS` dans toutes les `FD` : sur z/OS, le système choisit la taille de bloc.
+
+### Corrigé
+
+- RG-02 : quand le premier lot d'une remise était rejeté à l'entrée, l'émetteur retenu était celui du lot suivant. La remise corrigée et renvoyée sous le même `MsgId` n'était pas reconnue, et ce lot pouvait être payé deux fois.
 
 ## [0.4.2] - 2026-12-23
 

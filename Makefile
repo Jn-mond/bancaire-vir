@@ -85,7 +85,7 @@ copybooks:
 remise-demo: | $(BUILD)
 	PYTHONPATH=src/python python3 -m virsepa.generateur --lots 3 --tx 20 --graine 1 $(BUILD)/remise.xml
 	PYTHONPATH=src/python python3 -m virsepa.remise --xsd schemas/EPC132-08_2025_V1.0_pain.001.001.09.xsd \
-	    $(BUILD)/remise.xml $(BUILD)/VIRTRN.dat $(BUILD)/VIRREJ.dat
+	    $(BUILD)/remise.xml $(BUILD)/VIRTRN.dat $(BUILD)/VIRREJ.dat $(BUILD)/VIRRCU.dat
 
 # Démonstration du lot 3 : une remise de 60 virements traitée du 02/12 au 07/12/2026.
 chaine-demo: all

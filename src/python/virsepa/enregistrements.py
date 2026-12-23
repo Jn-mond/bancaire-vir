@@ -147,6 +147,12 @@ VIRMSG: tuple[Zone, ...] = (
     Zone("FILLER", 3),
 )
 
+VIRRCU: tuple[Zone, ...] = (
+    Zone("RCU-MSG-ID", 35, commentaire="MSGID DE LA REMISE DU JOUR"),
+    Zone("RCU-EMETTEUR", 34, commentaire="COMPTE DEBITE DU PREMIER LOT"),
+    Zone("FILLER", 11),
+)
+
 VIRCAL: tuple[Zone, ...] = (
     Zone("CAL-DATE", 8, "9", commentaire="JOURS CONSECUTIFS, ORDRE CROISSANT"),
     Zone("CAL-OUVRE", 1, commentaire="O JOUR OUVRABLE, N SINON"),
@@ -163,7 +169,7 @@ VIRPRM: tuple[Zone, ...] = (
 )
 
 DISPOSITIONS = {"VIRTRN": VIRTRN, "VIRREJ": VIRREJ, "VIRCPT": VIRCPT, "VIRHIS": VIRHIS,
-                "VIRMSG": VIRMSG, "VIRCAL": VIRCAL, "VIRPRM": VIRPRM}
+                "VIRMSG": VIRMSG, "VIRRCU": VIRRCU, "VIRCAL": VIRCAL, "VIRPRM": VIRPRM}
 
 
 def longueur(dispo: tuple[Zone, ...]) -> int:

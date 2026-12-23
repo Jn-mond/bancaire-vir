@@ -51,7 +51,7 @@ def rien_n_a_bouge(etat) -> bool:
 
 W, G = "travail", "generation"
 FICHIERS = {
-    "VIRCTL": {"VIRPRM": W, "VIRCAL": G, "VIRMSG": G, "VIRHIS": G, "VIRTRN": W,
+    "VIRCTL": {"VIRPRM": W, "VIRCAL": G, "VIRMSG": G, "VIRRCU": W, "VIRHIS": G, "VIRTRN": W,
                "VIRVAL": W, "VIRATT": W, "VIRREJC": W, "VIRMSGN": W},
     "VIRIMP": {"VIRPRM": W, "VIRCPT": G, "VIRVAL": W,
                "VIRCPTN": W, "VIRHISJ": W, "VIREMI": W, "VIRREJI": W},
@@ -103,6 +103,7 @@ def test_poste_sain(poste, programme):
 @pytest.mark.regle("RG-20")
 @pytest.mark.parametrize("programme, dd", [
     ("VIRCTL", "VIRPRM"), ("VIRCTL", "VIRCAL"), ("VIRCTL", "VIRMSG"), ("VIRCTL", "VIRHIS"),
+    ("VIRCTL", "VIRRCU"),
     ("VIRCTL", "VIRTRN"), ("VIRIMP", "VIRPRM"), ("VIRIMP", "VIRCPT"), ("VIRIMP", "VIRVAL"),
     ("VIRBCL", "VIRTRN"), ("VIRBCL", "VIREMI"), ("VIRBCL", "VIRREJC"), ("VIRBCL", "VIRREJI"),
     ("VIRBCL", "VIRCPT"), ("VIRBCL", "VIRCPTN"), ("VIRBCL", "VIRHISJ"),
@@ -140,6 +141,16 @@ def test_virtrn_d_un_autre_format(poste):
     assert code == 12 and "VIRTRN" in journal, journal
 
 
+@pytest.mark.regle("RG-02")
+@pytest.mark.parametrize("fois", [0, 2])
+def test_une_seule_remise_du_jour(poste, fois):
+    chemin, lancer_programme = poste
+    fichier = chemin("VIRCTL", "VIRRCU")
+    fichier.write_bytes(fichier.read_bytes() * fois)
+    code, journal = lancer_programme("VIRCTL")
+    assert code == 12 and "VIRRCU" in journal, journal
+
+
 @pytest.mark.regle("RG-20")
 def test_disque_plein_sur_les_rejets_puis_la_liste_des_remises(poste):
     """Aucun virement accepté : les premières écritures sont un rejet, puis VIRMSGN."""
@@ -170,6 +181,8 @@ def test_disque_plein_sur_les_comptes(poste):
     ("VIRCTL", "VIRCAL", 0, b"ABCDEFGH"),
     ("VIRCTL", "VIRCAL", 8, b"?"),             # ni ouvrable ni fermé
     ("VIRCTL", "VIRMSG", 69, b"00000000"),
+    ("VIRCTL", "VIRRCU", 0, b"AUTRE"),         # remise du jour absente de VIRRCU
+    ("VIRCTL", "VIRRCU", 35, b" " * 34),       # émetteur à blanc
     ("VIRCTL", "VIRHIS", 0, b"20260231"),
     ("VIRCTL", "VIRTRN", 595, b"?"),           # origine inconnue : RG-14 serait sautée
     ("VIRIMP", "VIRPRM", 0, b"        "),

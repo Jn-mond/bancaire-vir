@@ -9,12 +9,15 @@ Règles appliquées ici (dossier de spécifications, section 5) :
   RG-22  un virement « IBAN seul » (sans BIC de la banque du bénéficiaire)
          dont l'IBAN est bien formé mais d'une banque absente de l'annuaire
          est rejeté (RC01) : le pacs.008 exige ce BIC (ADR 0007).
+RG-02 (remise déjà reçue) est jugée par VIRCTL. L'adaptateur lui transmet
+l'identifiant et l'émetteur de toute remise conforme au schéma, même rejetée
+en entier ici (VIRRCU, ADR 0010).
 Les autres règles relèvent du moteur COBOL. L'adaptateur ne décide rien
 d'autre : il transporte les données et signale ce que les zones fixes ne
 peuvent pas porter (TRN-AMT-FLAG, TRN-NOM-FLAG).
 
 Usage :
-    python -m virsepa.remise --xsd schema.xsd remise.xml VIRTRN.dat VIRREJ.dat
+    python -m virsepa.remise --xsd schema.xsd remise.xml VIRTRN.dat VIRREJ.dat VIRRCU.dat
 Code retour : 0 aucun rejet, 4 rejets présents, 12 erreur technique.
 """
 
@@ -63,6 +66,10 @@ class Rejet:
 class Conversion:
     transactions: list[dict] = field(default_factory=list)
     rejets: list[Rejet] = field(default_factory=list)
+    recue: dict[str, str] | None = None  # None : fichier non conforme au schéma
+
+    def enregistrement_recue(self) -> bytes:
+        return b"" if self.recue is None else e.ecrire(e.VIRRCU, self.recue)
 
     @property
     def code_retour(self) -> int:
@@ -150,6 +157,8 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
     initiation = document.find("p:CstmrCdtTrfInitn", NS)
     msg_id = _texte(initiation, "p:GrpHdr/p:MsgId")
     lots = initiation.findall("p:PmtInf", NS)
+    # L'émetteur est le compte du premier lot reçu, même si ce lot est rejeté.
+    recue = {"RCU-MSG-ID": msg_id, "RCU-EMETTEUR": _texte(lots[0], "p:DbtrAcct/p:Id/p:IBAN")}
     montants = {tx: Decimal(_texte(tx, "p:Amt/p:InstdAmt"))
                 for lot in lots for tx in lot.findall("p:CdtTrfTxInf", NS)}
 
@@ -160,9 +169,9 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
     if code:
         return Conversion(rejets=[Rejet("F", code, "RG-03", msg_id=msg_id,
                                         montant=sum(montants.values(), Decimal(0)),
-                                        nb_tx=len(montants))])
+                                        nb_tx=len(montants))], recue=recue)
 
-    resultat, seq = Conversion(), 0
+    resultat, seq = Conversion(recue=recue), 0
     for lot in lots:
         transactions = lot.findall("p:CdtTrfTxInf", NS)
         pmtinf_id = _texte(lot, "p:PmtInfId")
@@ -223,12 +232,14 @@ def main(argv: list[str] | None = None) -> int:
     analyseur.add_argument("remise", type=Path)
     analyseur.add_argument("virtrn", type=Path)
     analyseur.add_argument("virrej", type=Path)
+    analyseur.add_argument("virrcu", type=Path)
     args = analyseur.parse_args(argv)
     try:
         xml = args.remise.read_bytes()
         resultat = convertir(xml, args.xsd)
         args.virtrn.write_bytes(b"".join(e.ecrire(e.VIRTRN, t) for t in resultat.transactions))
         args.virrej.write_bytes(b"".join(r.enregistrement() for r in resultat.rejets))
+        args.virrcu.write_bytes(resultat.enregistrement_recue())
     except (OSError, ValueError, etree.LxmlError) as erreur:
         print(f"VIRADPIN - ERREUR TECHNIQUE : {erreur}", file=sys.stderr)
         return 12
