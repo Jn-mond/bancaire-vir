@@ -205,8 +205,9 @@ def test_bouclage_faux_arrete_la_chaine(etat, tmp_path):
     lancer(etat, tmp_path, remise(tx("E2E-0001", "100.00")), nom="run1", arret_avant="STEP050")
     travail = tmp_path / "run1"
     (travail / "VIREMI.dat").write_bytes((travail / "VIREMI.dat").read_bytes() * 2)
-    env = {"COB_LIBRARY_PATH": str(RACINE / "build"), "DD_VIRCPT": str(etat / "G0001" / "VIRCPT.dat")}
-    for dd in ("VIRTRN", "VIREMI", "VIRATT", "VIRREJC", "VIRREJI", "VIRHISJ", "VIRCPTN"):
+    env = {"COB_LIBRARY_PATH": str(RACINE / "build"), "DD_VIRCPT": str(etat / "G0001" / "VIRCPT.dat"),
+           "DD_VIRHIS": str(etat / "G0001" / "VIRHIS.dat")}
+    for dd in ("VIRTRN", "VIREMI", "VIRATT", "VIRREJC", "VIRREJI", "VIRHISJ", "VIRHISN", "VIRHISA", "VIRCPTN"):
         env[f"DD_{dd}"] = str(travail / f"{dd}.dat")
     rc = subprocess.run([str(RACINE / "build/VIRBCL")], env=env, capture_output=True).returncode
     assert rc == 16

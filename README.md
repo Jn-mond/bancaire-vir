@@ -27,7 +27,7 @@ La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remi
 
 ```
 src/batch/        programmes de la chaîne : VIRCTL (contrôle), VIRIMP (imputation),
-                  VIRBCL (bouclage)
+                  VIRPUR (purge de l'historique), VIRBCL (bouclage)
 src/cobol/        sous-programmes de contrôle : VIRIBAN (IBAN), VIRBIC (BIC),
                   VIRMNT (montant), VIRCAR (jeu de caractères)
 src/copy/         copybooks : paramètres d'appel (suffixe L), table IBAN (VIRIBTB),
@@ -112,11 +112,12 @@ Les fichiers de chaque journée restent dans `build/demo/<date>/`, ses messages 
 | STEP020 | tri DFSORT émulé | Remise du jour + virements entreposés arrivés à échéance |
 | STEP030 | VIRCTL | Contrôles RG-02 à RG-17 ; vers l'imputation du jour ou l'entrepôt |
 | STEP040 | VIRIMP | Compte tenu, statut, provision ; débit et historique |
-| STEP050 | VIRBCL | Bouclage des virements, des comptes et de l'historique, en nombre et en montant (RC 16 si faux) |
+| STEP045 | VIRPUR | Purge de l'historique : 30 jours gardés pour RG-14, le reste archivé dans `VIRHISA` (ADR 0011) |
+| STEP050 | VIRBCL | Bouclage des virements, des comptes, de l'historique et de la purge (RC 16 si faux) |
 | STEP060 | — | Nouvelle génération des fichiers permanents, seulement si tout est juste |
 | STEP070 | VIRADPAC (Python) | pacs.008.001.08 des virements émis (RG-18) ; pain.002.001.10 par remise rejetée (RG-19) |
 
-Codes retour : 0 normal, 4 rejets présents ou virement réglé en retard, 12 erreur technique, 16 bouclage faux. Tout autre code (programme planté) est traité comme 12 (ADR 0008). Après un incident avant STEP060, on relance le job entier : rien n'est imputé deux fois (ADR 0005). Après un incident dans STEP070, on relance cette étape seule : elle relit la génération du jour et redonne les mêmes messages (ADR 0007).
+Codes retour : 0 normal, 4 rejets présents ou virement réglé en retard, 12 erreur technique, 16 bouclage faux. Tout autre code (programme planté) est traité comme 12 (ADR 0008). Après un incident avant STEP060, on relance le job entier : rien n'est imputé deux fois (ADR 0005). Une date de traitement antérieure au dernier passage est refusée (code 12). Après un incident dans STEP070, on relance cette étape seule : elle relit la génération du jour et redonne les mêmes messages (ADR 0007).
 
 ## Mise à jour depuis une version 0.4.x
 

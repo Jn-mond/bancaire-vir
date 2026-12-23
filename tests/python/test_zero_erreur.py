@@ -56,7 +56,8 @@ FICHIERS = {
     "VIRIMP": {"VIRPRM": W, "VIRCPT": G, "VIRVAL": W,
                "VIRCPTN": W, "VIRHISJ": W, "VIREMI": W, "VIRREJI": W},
     "VIRBCL": {"VIRTRN": W, "VIREMI": W, "VIRATT": W, "VIRREJC": W, "VIRREJI": W,
-               "VIRCPT": G, "VIRCPTN": W, "VIRHISJ": W},
+               "VIRCPT": G, "VIRCPTN": W, "VIRHISJ": W, "VIRHIS": G, "VIRHISN": W, "VIRHISA": W},
+    "VIRPUR": {"VIRPRM": W, "VIRHIS": G, "VIRHISJ": W, "VIRHISN": W, "VIRHISA": W},
 }
 
 
@@ -92,12 +93,12 @@ def poste(etat, tmp_path):
 
 
 @pytest.mark.regle("RG-20")
-@pytest.mark.parametrize("programme", ["VIRCTL", "VIRIMP", "VIRBCL"])
+@pytest.mark.parametrize("programme", list(FICHIERS))
 def test_poste_sain(poste, programme):
     """Témoin : sans incident, les mêmes fichiers passent."""
     _, lancer_programme = poste
     code, journal = lancer_programme(programme)
-    assert code == (0 if programme == "VIRBCL" else 4), journal
+    assert code == (4 if programme in ("VIRCTL", "VIRIMP") else 0), journal
 
 
 @pytest.mark.regle("RG-20")
@@ -107,6 +108,8 @@ def test_poste_sain(poste, programme):
     ("VIRCTL", "VIRTRN"), ("VIRIMP", "VIRPRM"), ("VIRIMP", "VIRCPT"), ("VIRIMP", "VIRVAL"),
     ("VIRBCL", "VIRTRN"), ("VIRBCL", "VIREMI"), ("VIRBCL", "VIRREJC"), ("VIRBCL", "VIRREJI"),
     ("VIRBCL", "VIRCPT"), ("VIRBCL", "VIRCPTN"), ("VIRBCL", "VIRHISJ"),
+    ("VIRBCL", "VIRHIS"), ("VIRBCL", "VIRHISN"),
+    ("VIRPUR", "VIRPRM"), ("VIRPUR", "VIRHIS"), ("VIRPUR", "VIRHISJ"),
 ])
 def test_fichier_coupe_en_plein_enregistrement(poste, programme, dd):
     chemin, lancer_programme = poste
@@ -121,6 +124,7 @@ def test_fichier_coupe_en_plein_enregistrement(poste, programme, dd):
 @pytest.mark.parametrize("programme, taille_maxi, dd", [
     ("VIRCTL", 700, "VIRVAL"), ("VIRCTL", 100, "VIRVAL"),
     ("VIRIMP", 300, "VIREMI"), ("VIRIMP", 100, "VIRHISJ"),
+    ("VIRPUR", 100, "VIRHISN"), ("VIRPUR", 300, "VIRHISN"),
 ])
 def test_disque_plein(poste, programme, taille_maxi, dd):
     _, lancer_programme = poste
@@ -167,6 +171,15 @@ def test_disque_plein_sur_les_rejets_puis_la_liste_des_remises(poste):
 
 
 @pytest.mark.regle("RG-20")
+def test_disque_plein_sur_l_archive(poste):
+    chemin, lancer_programme = poste
+    virhis = chemin("VIRPUR", "VIRHIS")
+    virhis.write_bytes(b"20260101" + virhis.read_bytes()[8:])
+    code, journal = lancer_programme("VIRPUR", 100)
+    assert code == 12 and "VIRHISA" in journal, journal
+
+
+@pytest.mark.regle("RG-20")
 def test_disque_plein_sur_les_comptes(poste):
     chemin, lancer_programme = poste
     chemin("VIRIMP", "VIRVAL").write_bytes(b"")
@@ -189,6 +202,10 @@ def test_disque_plein_sur_les_comptes(poste):
     ("VIRIMP", "VIRCPT", 36, b"ABC"),          # solde illisible
     ("VIRIMP", "VIRCPT", 34, b"?"),            # statut inconnu
     ("VIRIMP", "VIRVAL", 287, b"ABC"),         # montant illisible
+    ("VIRPUR", "VIRPRM", 0, b"20261399"),
+    ("VIRPUR", "VIRPRM", 19, b"   "),          # durée de recherche à blanc
+    ("VIRPUR", "VIRHIS", 0, b"20260231"),
+    ("VIRPUR", "VIRHIS", 0, b"        "),
 ])
 def test_donnee_corrompue_arrete_le_programme(poste, programme, dd, position, octets):
     chemin, lancer_programme = poste
@@ -230,6 +247,33 @@ def test_bouclage_des_comptes_et_de_l_historique(poste, abimer):
     assert "BOUCLAGE;KO" in journal
 
 
+def deplacer_vers_l_archive(c) -> None:
+    """Le premier virement gardé passe dans l'archive, modifié d'un octet."""
+    garde = c("VIRBCL", "VIRHISN")
+    octets = garde.read_bytes()
+    taille = e.longueur(e.VIRHIS)
+    garde.write_bytes(octets[taille:])
+    c("VIRBCL", "VIRHISA").write_bytes(octets[:taille - 1] + b"X")
+
+
+@pytest.mark.regle("RG-20")
+@pytest.mark.parametrize("abimer, message", [
+    (lambda c: retirer_dernier(c("VIRBCL", "VIRHISN"), e.VIRHIS), "PERDU"),
+    (lambda c: modifier(c("VIRBCL", "VIRHISN"), e.VIRHIS, 0, HIS_MONTANT=Decimal("0.99")), "PERDU"),
+    (lambda c: modifier(c("VIRBCL", "VIRHISN"), e.VIRHIS, 0, HIS_E2E_ID="AUTRE"), "PERDU"),
+    (deplacer_vers_l_archive, "PERDU"),
+    (lambda c: c("VIRBCL", "VIRHISN").write_bytes(c("VIRBCL", "VIRHISN").read_bytes()
+                                                  + c("VIRBCL", "VIRHISJ").read_bytes()), "AJOUTE"),
+    (lambda c: c("VIRBCL", "VIRHISA").write_bytes(c("VIRBCL", "VIRHISJ").read_bytes()), "AJOUTE"),
+], ids=["virement perdu", "montant changé", "référence changée", "archive altérée",
+        "virement en trop", "archive en trop"])
+def test_bouclage_de_la_purge(poste, abimer, message):
+    chemin, lancer_programme = poste
+    abimer(chemin)
+    code, journal = lancer_programme("VIRBCL")
+    assert code == 16 and f"{message} PAR LA PURGE" in journal, journal
+
+
 # --- Orchestrateur ----------------------------------------------------------------
 
 def remplacer_programme(monkeypatch, tmp_path, nom: str, corps: str) -> None:
@@ -245,7 +289,7 @@ def remplacer_programme(monkeypatch, tmp_path, nom: str, corps: str) -> None:
 
 
 @pytest.mark.regle("RG-20", "RG-21")
-@pytest.mark.parametrize("programme", ["VIRCTL", "VIRIMP", "VIRBCL"])
+@pytest.mark.parametrize("programme", list(FICHIERS))
 @pytest.mark.parametrize("corps", ["exit 1", "kill -SEGV $$", ""], ids=["rc 1", "signal", "absent"])
 def test_programme_plante_n_est_jamais_un_succes(etat, tmp_path, monkeypatch, programme, corps):
     """Le moteur COBOL rend 1 sur une erreur d'exécution et un signal donne un
@@ -491,7 +535,7 @@ def test_rejet_d_origine_inconnue_n_est_pas_emis():
 
 # --- Relecture avant livraison --------------------------------------------------------
 
-@pytest.mark.parametrize("programme", ["VIRCTL", "VIRIMP", "VIRBCL"])
+@pytest.mark.parametrize("programme", list(FICHIERS))
 def test_longueur_declaree_dans_chaque_fd(programme):
     """RECORD CONTAINS doit valoir la longueur de l'enregistrement qui suit.
     GnuCOBOL laisse passer un écart ; Enterprise COBOL peut le refuser.

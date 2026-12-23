@@ -8,7 +8,9 @@
       * L'HISTORIQUE DOIVENT RACONTER LA MEME JOURNEE :
       *   - VIRHISJ PORTE AUTANT DE VIREMENTS QUE VIREMI, MEME TOTAL ;
       *   - AUCUN COMPTE N'APPARAIT NI NE DISPARAIT DE VIRCPT A VIRCPTN;
-      *   - LA BAISSE DES SOLDES EGALE LE TOTAL EMIS, AU CENTIME.
+      *   - LA BAISSE DES SOLDES EGALE LE TOTAL EMIS, AU CENTIME ;
+      *   - LA PURGE NE PERD, N'AJOUTE NI NE CHANGE AUCUN VIREMENT :
+      *     VIRHIS + VIRHISJ SE RETROUVE DANS VIRHISN ET VIRHISA.
       *
       * ENTREES : VIRTRN  VIREMENTS ENTRES (REMISE + SORTIES D'ENTREPOT)
       *           VIREMI  VIREMENTS EMIS
@@ -16,6 +18,9 @@
       *           VIRREJC REJETS DU CONTROLE (UN REJET F COMPTE NB-TX)
       *           VIRREJI REJETS DE L'IMPUTATION
       *           VIRHISJ HISTORIQUE DU JOUR
+      *           VIRHIS  HISTORIQUE DE LA VEILLE
+      *           VIRHISN HISTORIQUE APRES PURGE
+      *           VIRHISA VIREMENTS ARCHIVES PAR LA PURGE
       *           VIRCPT  COMPTES AVANT IMPUTATION
       *           VIRCPTN COMPTES APRES IMPUTATION
       * SORTIE  : COMPTE RENDU SUR SYSOUT, UNE LIGNE PAR TOTAL
@@ -37,6 +42,12 @@
                   FILE STATUS IS FS-REJI.
            SELECT F-HISJ ASSIGN TO VIRHISJ ORGANIZATION IS SEQUENTIAL
                   FILE STATUS IS FS-HISJ.
+           SELECT F-HIS  ASSIGN TO VIRHIS  ORGANIZATION IS SEQUENTIAL
+                  FILE STATUS IS FS-HIS.
+           SELECT F-HISN ASSIGN TO VIRHISN ORGANIZATION IS SEQUENTIAL
+                  FILE STATUS IS FS-HISN.
+           SELECT F-HISA ASSIGN TO VIRHISA ORGANIZATION IS SEQUENTIAL
+                  FILE STATUS IS FS-HISA.
            SELECT F-CPT  ASSIGN TO VIRCPT  ORGANIZATION IS SEQUENTIAL
                   FILE STATUS IS FS-CPT.
            SELECT F-CPTN ASSIGN TO VIRCPTN ORGANIZATION IS SEQUENTIAL
@@ -60,7 +71,16 @@
        01  REJI-ENR-F               PIC X(190).
        FD  F-HISJ RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 200 CHARACTERS.
-           COPY VIRHIS.
+       01  HISJ-ENR-F               PIC X(200).
+       FD  F-HIS  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
+                  RECORD CONTAINS 200 CHARACTERS.
+       01  HIS-ENR-F                PIC X(200).
+       FD  F-HISN RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
+                  RECORD CONTAINS 200 CHARACTERS.
+       01  HISN-ENR-F               PIC X(200).
+       FD  F-HISA RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
+                  RECORD CONTAINS 200 CHARACTERS.
+       01  HISA-ENR-F               PIC X(200).
        FD  F-CPT  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 150 CHARACTERS.
        01  CPT-ENR-F                PIC X(150).
@@ -74,6 +94,9 @@
        01  FS-REJC                  PIC X(2).
        01  FS-REJI                  PIC X(2).
        01  FS-HISJ                  PIC X(2).
+       01  FS-HIS                   PIC X(2).
+       01  FS-HISN                  PIC X(2).
+       01  FS-HISA                  PIC X(2).
        01  FS-CPT                   PIC X(2).
        01  FS-CPTN                  PIC X(2).
        01  W-RC                     PIC 9(2) VALUE 0.
@@ -86,6 +109,13 @@
        COPY VIRTRN.
        COPY VIRREJ.
        COPY VIRCPT.
+       COPY VIRHIS.
+      *    PROCHAIN VIREMENT GARDE ET PROCHAIN VIREMENT ARCHIVE
+       01  W-HISN-LU                PIC X(200).
+       01  W-HISA-LU                PIC X(200).
+       01  W-PURGE-CONFORME         PIC X(1) VALUE 'O'.
+           88 W-PURGE-OK            VALUE 'O'.
+           88 W-PURGE-KO            VALUE 'N'.
        01  W-TOTAUX.
            05 W-ENTREE-NB           PIC 9(7)       VALUE 0.
            05 W-ENTREE-MT           PIC 9(13)V9(2) VALUE 0.
@@ -99,6 +129,8 @@
            05 W-SORTIE-MT           PIC 9(13)V9(2) VALUE 0.
            05 W-HISJ-NB             PIC 9(7)       VALUE 0.
            05 W-HISJ-MT             PIC 9(13)V9(2) VALUE 0.
+           05 W-ARC-NB              PIC 9(7)       VALUE 0.
+           05 W-ARC-MT              PIC 9(13)V9(2) VALUE 0.
            05 W-CPT-NB              PIC 9(7)       VALUE 0.
            05 W-DEBIT-MT            PIC S9(13)V9(2) VALUE 0.
        01  W-COMPTES-CONFORMES      PIC X(1) VALUE 'O'.
@@ -111,10 +143,12 @@
        PROCEDURE DIVISION.
        0000-PRINCIPAL.
            OPEN INPUT F-TRN F-EMI F-ATT F-REJC F-REJI
-                      F-HISJ F-CPT F-CPTN
+                      F-HISJ F-HIS F-HISN F-HISA F-CPT F-CPTN
            IF FS-TRN NOT = '00' OR FS-EMI NOT = '00'
               OR FS-ATT NOT = '00' OR FS-REJC NOT = '00'
               OR FS-REJI NOT = '00' OR FS-HISJ NOT = '00'
+              OR FS-HIS NOT = '00' OR FS-HISN NOT = '00'
+              OR FS-HISA NOT = '00'
               OR FS-CPT NOT = '00' OR FS-CPTN NOT = '00'
               DISPLAY 'VIRBCL - ERREUR A L''OUVERTURE DES FICHIERS'
               SET W-ERREUR-TECHNIQUE TO TRUE
@@ -123,13 +157,16 @@
               PERFORM 2000-TOTALISER-EMIS
               PERFORM 3000-TOTALISER-ENTREPOSES
               PERFORM 4000-TOTALISER-REJETS
+              PERFORM 4400-RAPPROCHER-VEILLE
               PERFORM 4500-TOTALISER-HISTORIQUE
+              PERFORM 4600-TERMINER-RAPPROCHEMENT
               PERFORM 4700-COMPARER-COMPTES
               IF NOT W-ERREUR-TECHNIQUE
                  PERFORM 5000-COMPARER
               END-IF
            END-IF
-           CLOSE F-TRN F-EMI F-ATT F-REJC F-REJI F-HISJ F-CPT F-CPTN
+           CLOSE F-TRN F-EMI F-ATT F-REJC F-REJI F-HISJ F-HIS
+                 F-HISN F-HISA F-CPT F-CPTN
            MOVE W-RC TO RETURN-CODE
            GOBACK.
 
@@ -218,14 +255,69 @@
                ON SIZE ERROR PERFORM 9200-DEPASSEMENT
            END-ADD.
 
+      *----------------------------------------------------------------*
+      * PURGE : L'HISTORIQUE DE LA VEILLE PUIS CELUI DU JOUR SONT LUS
+      * DANS L'ORDRE. CHAQUE VIREMENT DOIT ETRE, A L'OCTET PRES, LE
+      * PROCHAIN DE VIRHISN OU LE PROCHAIN DE VIRHISA.
+      *----------------------------------------------------------------*
+       4400-RAPPROCHER-VEILLE.
+           PERFORM 4420-LIRE-GARDE
+           PERFORM 4430-LIRE-ARCHIVE
+           READ F-HIS INTO VIRHIS-ENR
+           PERFORM UNTIL FS-HIS NOT = '00' OR W-ERREUR-TECHNIQUE
+                      OR W-PURGE-KO
+              PERFORM 4410-RAPPROCHER-UN-VIREMENT
+              READ F-HIS INTO VIRHIS-ENR
+           END-PERFORM
+           IF W-PURGE-OK
+              MOVE 'VIRHIS' TO W-FICHIER
+              MOVE FS-HIS   TO W-STATUT
+              PERFORM 9000-VERIFIER-FIN
+           END-IF.
+
+       4410-RAPPROCHER-UN-VIREMENT.
+           EVALUATE TRUE
+              WHEN W-PURGE-KO OR W-ERREUR-TECHNIQUE
+                 CONTINUE
+              WHEN FS-HISN = '00' AND W-HISN-LU = VIRHIS-ENR
+                 PERFORM 4420-LIRE-GARDE
+              WHEN FS-HISA = '00' AND W-HISA-LU = VIRHIS-ENR
+                 ADD 1 TO W-ARC-NB
+                 ADD HIS-MONTANT TO W-ARC-MT
+                     ON SIZE ERROR PERFORM 9200-DEPASSEMENT
+                 END-ADD
+                 PERFORM 4430-LIRE-ARCHIVE
+              WHEN OTHER
+                 DISPLAY 'VIRBCL - VIREMENT PERDU PAR LA PURGE '
+                         HIS-DATE-TRT ' ' HIS-E2E-ID
+                 SET W-PURGE-KO TO TRUE
+           END-EVALUATE.
+
+       4420-LIRE-GARDE.
+           READ F-HISN INTO W-HISN-LU
+           IF FS-HISN NOT = '00'
+              MOVE 'VIRHISN' TO W-FICHIER
+              MOVE FS-HISN   TO W-STATUT
+              PERFORM 9000-VERIFIER-FIN
+           END-IF.
+
+       4430-LIRE-ARCHIVE.
+           READ F-HISA INTO W-HISA-LU
+           IF FS-HISA NOT = '00'
+              MOVE 'VIRHISA' TO W-FICHIER
+              MOVE FS-HISA   TO W-STATUT
+              PERFORM 9000-VERIFIER-FIN
+           END-IF.
+
        4500-TOTALISER-HISTORIQUE.
-           READ F-HISJ
+           READ F-HISJ INTO VIRHIS-ENR
            PERFORM UNTIL FS-HISJ NOT = '00' OR W-ERREUR-TECHNIQUE
               ADD 1 TO W-HISJ-NB
               ADD HIS-MONTANT TO W-HISJ-MT
                   ON SIZE ERROR PERFORM 9200-DEPASSEMENT
               END-ADD
-              READ F-HISJ
+              PERFORM 4410-RAPPROCHER-UN-VIREMENT
+              READ F-HISJ INTO VIRHIS-ENR
            END-PERFORM
            MOVE 'VIRHISJ' TO W-FICHIER
            MOVE FS-HISJ   TO W-STATUT
@@ -233,6 +325,18 @@
            MOVE W-HISJ-NB TO W-NB
            MOVE W-HISJ-MT TO W-MT
            DISPLAY 'VIRBCL;HISTORIQUE;' W-NB ';' W-MT.
+
+      *    TOUT EST RAPPROCHE : VIRHISN ET VIRHISA DOIVENT ETRE EPUISES
+       4600-TERMINER-RAPPROCHEMENT.
+           IF W-PURGE-OK AND NOT W-ERREUR-TECHNIQUE
+              IF FS-HISN = '00' OR FS-HISA = '00'
+                 DISPLAY 'VIRBCL - VIREMENT AJOUTE PAR LA PURGE'
+                 SET W-PURGE-KO TO TRUE
+              END-IF
+           END-IF
+           MOVE W-ARC-NB TO W-NB
+           MOVE W-ARC-MT TO W-MT
+           DISPLAY 'VIRBCL;ARCHIVES;' W-NB ';' W-MT.
 
       *----------------------------------------------------------------*
       * COMPTES AVANT ET APRES : LUS EN PARALLELE, MEME IBAN AU MEME
@@ -314,6 +418,7 @@
                  AND W-SORTIE-MT = W-ENTREE-MT
                  AND W-HISJ-NB = W-EMIS-NB
                  AND W-HISJ-MT = W-EMIS-MT
+                 AND W-PURGE-OK
                  AND W-COMPTES-OK
                  AND W-DEBIT-MT = W-EMIS-MT
                  DISPLAY 'VIRBCL;BOUCLAGE;OK'
