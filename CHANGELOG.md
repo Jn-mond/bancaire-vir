@@ -26,6 +26,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 ### Corrigé
 
 - RG-02 : quand le premier lot d'une remise était rejeté à l'entrée, l'émetteur retenu était celui du lot suivant. La remise corrigée et renvoyée sous le même `MsgId` n'était pas reconnue, et ce lot pouvait être payé deux fois.
+- Une date de traitement hors du calendrier chargé est refusée (code 12), même un jour sans virement. Une année mal saisie vidait la liste des remises reçues.
 
 ## [0.4.2] - 2026-12-23
 

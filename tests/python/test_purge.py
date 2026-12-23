@@ -89,6 +89,23 @@ def test_date_de_traitement_dans_le_passe_refusee(etat, tmp_path):
     assert lancer(etat, tmp_path, None, jour=JOUR_33, nom="encore").code_retour == 0
 
 
+@pytest.mark.regle("RG-16", "RG-21")
+@pytest.mark.parametrize("jour, accepte", [
+    (date(2026, 10, 31), False), (date(2026, 11, 1), True),     # premier jour du calendrier
+    (date(2028, 12, 31), True), (date(2029, 1, 1), False),      # dernier jour
+    (date(2062, 12, 3), False),
+])
+def test_date_de_traitement_hors_du_calendrier_refusee(etat, tmp_path, jour, accepte):
+    """Année mal saisie, sans remise ce jour-là : tout l'historique partirait
+    en archive, puis les vraies dates seraient refusées."""
+    cr = lancer(etat, tmp_path, None, jour=jour)
+    if accepte:
+        assert cr.code_retour == 0 and cr.generation == "G0002"
+    else:
+        assert cr.etapes["STEP030"] == 12 and cr.generation is None
+        assert any("HORS CALENDRIER" in ligne for ligne in cr.journal), cr.journal
+
+
 @pytest.mark.regle("RG-14", "RG-20")
 @settings(max_examples=15, deadline=None)
 @given(st.lists(st.tuples(st.integers(0, 25), st.integers(0, 3)), min_size=4, max_size=9))
