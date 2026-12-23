@@ -14,7 +14,7 @@ from virsepa import chaine
 from virsepa import enregistrements as e
 
 RACINE = Path(__file__).resolve().parents[2]
-CODE = re.compile(r"\b(?:FF01|AM\d{2}|AG02|AC\d{2}|RC01|RR0\d|MS03|TM01|DT01)\b")
+CODE = re.compile(r"\b(?:FF01|AM\d{2}|AG02|AC\d{2}|RC0[14]|RR0\d|MS03|TM01|DT01)\b")
 
 
 def section(numero: int) -> str:

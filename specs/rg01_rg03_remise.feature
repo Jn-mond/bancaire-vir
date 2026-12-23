@@ -1,6 +1,6 @@
 # language: fr
 # Source : dossier de spécifications BANCAIRE-VIR, section 5, RG-01 et RG-03.
-# R2 EPC132-08 (schéma XSD 2025) ; R3 EPC135-18 (FF01) ; R10 (AM10, AM18).
+# R2 EPC132-08 (schéma XSD 2025) ; R3 EPC135-18 (FF01) ; R10 (AM16, AM17, AM19, AM20).
 Fonctionnalité: Réception d'une remise de virements SEPA
   La banque accepte une remise pain.001.001.09 conforme au schéma de l'EPC,
   dont le nombre et le total déclarés correspondent au contenu.
@@ -31,18 +31,18 @@ Fonctionnalité: Réception d'une remise de virements SEPA
   Scénario: Nombre de virements mal déclaré dans un lot
     Étant donné que le lot "LOT-02" déclare 3 virements
     Quand la banque reçoit la remise
-    Alors le lot "LOT-02" est rejeté avec le code "AM18"
+    Alors le lot "LOT-02" est rejeté avec le code "AM20"
     Et 2 virements sont transmis au moteur de contrôle
 
   @RG-03
   Scénario: Total mal déclaré dans un lot
     Étant donné que le lot "LOT-01" déclare un total de "1339.91"
     Quand la banque reçoit la remise
-    Alors le lot "LOT-01" est rejeté avec le code "AM10"
+    Alors le lot "LOT-01" est rejeté avec le code "AM17"
     Et 2 virements sont transmis au moteur de contrôle
 
   @RG-03
   Scénario: Total mal déclaré dans l'en-tête de la remise
     Étant donné que la remise déclare un total de "5000.00"
     Quand la banque reçoit la remise
-    Alors toute la remise est rejetée avec le code "AM10" et la règle "RG-03"
+    Alors toute la remise est rejetée avec le code "AM16" et la règle "RG-03"

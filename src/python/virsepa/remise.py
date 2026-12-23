@@ -4,11 +4,11 @@ Règles appliquées ici (dossier de spécifications, section 5) :
   RG-01  la remise est un XML bien formé et conforme au schéma XSD de
          l'EPC (EPC132-08 2025) ; sinon tout le fichier est rejeté (FF01) ;
   RG-03  le nombre (NbOfTxs) et le total (CtrlSum) déclarés égalent le
-         contenu : au niveau du lot, le lot est rejeté ; au niveau de
-         l'en-tête de groupe, tout le fichier (AM18 nombre, AM10 total) ;
+         contenu : au niveau du lot, le lot est rejeté (AM20 nombre, AM17
+         total) ; dans l'en-tête, tout le fichier (AM19 nombre, AM16 total) ;
   RG-22  un virement « IBAN seul » (sans BIC de la banque du bénéficiaire)
          dont l'IBAN est bien formé mais d'une banque absente de l'annuaire
-         est rejeté (RC01) : le pacs.008 exige ce BIC (ADR 0007).
+         est rejeté (RC04) : le pacs.008 exige ce BIC (ADR 0007 et 0014).
 RG-02 (remise déjà reçue) est jugée par PGVIRCTL. L'adaptateur lui transmet
 l'identifiant et l'émetteur de toute remise conforme au schéma, même rejetée
 en entier ici (VIRRCU, ADR 0010), avec le nombre et le total des virements
@@ -40,6 +40,9 @@ from virsepa import enregistrements as e
 NS = {"p": "urn:iso:std:iso:20022:tech:xsd:pain.001.001.09"}
 MONTANT_MAXI = Decimal("999999999.99")
 LONGUEUR_NOM = 70
+# RG-03 : codes ISO du nombre faux et du total faux, selon le niveau (ADR 0014)
+CODES_REMISE = ("AM19", "AM16")
+CODES_LOT = ("AM20", "AM17")
 
 
 @dataclass
@@ -143,11 +146,13 @@ def _rejet_fichier(xml: bytes, code: str, regle: str, document=None) -> Conversi
     return Conversion(rejets=[Rejet("F", code, regle, msg_id=msg_id, msg_bords=bords)])
 
 
-def _controle_compte(declare_nb: str, declare_total: str, nb: int, total: Decimal) -> str | None:
+def _controle_compte(codes: tuple[str, str], declare_nb: str, declare_total: str,
+                     nb: int, total: Decimal) -> str | None:
+    code_nombre, code_total = codes
     if int(declare_nb) != nb:
-        return "AM18"
+        return code_nombre
     if Decimal(declare_total) != total:
-        return "AM10"
+        return code_total
     return None
 
 
@@ -178,7 +183,7 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
              "RCU-MONTANT": sum(montants.values(), Decimal(0))}
 
     # RG-03, en-tête de groupe : tout le fichier.
-    code = _controle_compte(_texte(initiation, "p:GrpHdr/p:NbOfTxs"),
+    code = _controle_compte(CODES_REMISE, _texte(initiation, "p:GrpHdr/p:NbOfTxs"),
                             _texte(initiation, "p:GrpHdr/p:CtrlSum"),
                             len(montants), sum(montants.values(), Decimal(0)))
     if code:
@@ -191,7 +196,7 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
         transactions = lot.findall("p:CdtTrfTxInf", NS)
         pmtinf_id, pmtinf_bords = _reference(lot, "p:PmtInfId")
         total_lot = sum((montants[t] for t in transactions), Decimal(0))
-        code = _controle_compte(_texte(lot, "p:NbOfTxs"), _texte(lot, "p:CtrlSum"),
+        code = _controle_compte(CODES_LOT, _texte(lot, "p:NbOfTxs"), _texte(lot, "p:CtrlSum"),
                                 len(transactions), total_lot)
         if code:  # RG-03, lot : le lot entier, les autres lots continuent.
             seq += len(transactions)
@@ -217,7 +222,7 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
             iban_benef = _texte(tx, "p:CdtrAcct/p:Id/p:IBAN")
             if (not _texte(tx, "p:CdtrAgt/p:FinInstnId/p:BICFI") and annuaire.iban_bien_forme(iban_benef)
                     and annuaire.bic_de(iban_benef) is None):  # RG-22
-                resultat.rejets.append(Rejet("T", "RC01", "RG-22", msg_id=msg_id, msg_bords=msg_bords,
+                resultat.rejets.append(Rejet("T", "RC04", "RG-22", msg_id=msg_id, msg_bords=msg_bords,
                                              pmtinf_id=pmtinf_id, pmtinf_bords=pmtinf_bords,
                                              seq=seq, e2e=e2e, e2e_bords=e2e_bords,
                                              montant=montants[tx], nb_tx=1))
