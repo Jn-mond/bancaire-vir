@@ -4,6 +4,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+
+- Normes de codage COBOL et JCL (`docs/NORMES_CODAGE.md`) : noms, maintenabilité, robustesse, portabilité z/OS, modernisation, et écarts relevés dans le code existant.
+
 ## [0.4.0] - 2026-12-21
 
 Lot 4 : sorties ISO 20022 et processus de livraison. Première version livrée par le circuit construction, recette, production.
