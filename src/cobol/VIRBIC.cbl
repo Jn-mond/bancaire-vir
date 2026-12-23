@@ -24,9 +24,10 @@
                                  '0' THRU '9'.
        DATA DIVISION.
        LOCAL-STORAGE SECTION.
-       01  LS-LONGUEUR              PIC 9(2)  COMP.
-       01  LS-POS                   PIC 9(2)  COMP.
-       01  LS-CAR                   PIC X(1).
+       01  L-LONGUEUR               PIC 9(2)  COMP.
+           88 L-LONGUEUR-VALIDE     VALUES 8 11.
+       01  L-POS                    PIC 9(2)  COMP.
+       01  L-CAR                    PIC X(1).
        LINKAGE SECTION.
        COPY VIRBICL.
        PROCEDURE DIVISION USING VBC-PARMS.
@@ -35,13 +36,13 @@
            GOBACK.
 
        0100-CONTROLER-BIC.
-           MOVE 00     TO VBC-RC
+           SET VBC-OK TO TRUE
            MOVE SPACES TO VBC-CODE-ISO
            MOVE SPACES TO VBC-LIBELLE
            IF VBC-BIC = SPACES
-              MOVE 'N' TO VBC-PRESENT
+              SET VBC-ABSENT TO TRUE
            ELSE
-              MOVE 'O' TO VBC-PRESENT
+              SET VBC-FOURNI TO TRUE
               PERFORM 1000-MESURER-LONGUEUR
               IF VBC-OK
                  PERFORM 2000-CONTROLER-FORMAT
@@ -54,38 +55,38 @@
       *    LONGUEUR UTILE ; UN BLANC AVANT LA FIN EST UNE ERREUR
       *    DE FORMAT, CONTROLEE AVANT LA LONGUEUR.
        1000-MESURER-LONGUEUR.
-           MOVE 0 TO LS-LONGUEUR
-           PERFORM VARYING LS-POS FROM 11 BY -1
-                   UNTIL LS-POS < 1 OR LS-LONGUEUR > 0
-              IF VBC-BIC (LS-POS:1) NOT = SPACE
-                 MOVE LS-POS TO LS-LONGUEUR
+           MOVE 0 TO L-LONGUEUR
+           PERFORM VARYING L-POS FROM 11 BY -1
+                   UNTIL L-POS < 1 OR L-LONGUEUR > 0
+              IF VBC-BIC (L-POS:1) NOT = SPACE
+                 MOVE L-POS TO L-LONGUEUR
               END-IF
            END-PERFORM
-           PERFORM VARYING LS-POS FROM 1 BY 1
-                   UNTIL LS-POS > LS-LONGUEUR OR NOT VBC-OK
-              IF VBC-BIC (LS-POS:1) = SPACE
-                 MOVE 42 TO VBC-RC
+           PERFORM VARYING L-POS FROM 1 BY 1
+                   UNTIL L-POS > L-LONGUEUR OR NOT VBC-OK
+              IF VBC-BIC (L-POS:1) = SPACE
+                 SET VBC-FORMAT-KO TO TRUE
                  MOVE 'ESPACE DANS LE BIC' TO VBC-LIBELLE
               END-IF
            END-PERFORM
-           IF VBC-OK AND LS-LONGUEUR NOT = 8 AND NOT = 11
-              MOVE 41 TO VBC-RC
+           IF VBC-OK AND NOT L-LONGUEUR-VALIDE
+              SET VBC-LONGUEUR-KO TO TRUE
               MOVE 'BIC DE LONGUEUR AUTRE QUE 8 OU 11' TO VBC-LIBELLE
            END-IF.
 
       *    POSITIONS 1-4 PREFIXE, 5-6 PAYS, 7-8 LOCALISATION,
       *    9-11 AGENCE (BIC11 SEULEMENT)
        2000-CONTROLER-FORMAT.
-           PERFORM VARYING LS-POS FROM 1 BY 1
-                   UNTIL LS-POS > LS-LONGUEUR OR NOT VBC-OK
-              MOVE VBC-BIC (LS-POS:1) TO LS-CAR
-              IF LS-POS = 5 OR LS-POS = 6
-                 IF LS-CAR IS NOT VBC-MAJ
-                    MOVE 42 TO VBC-RC
+           PERFORM VARYING L-POS FROM 1 BY 1
+                   UNTIL L-POS > L-LONGUEUR OR NOT VBC-OK
+              MOVE VBC-BIC (L-POS:1) TO L-CAR
+              IF L-POS = 5 OR L-POS = 6
+                 IF L-CAR IS NOT VBC-MAJ
+                    SET VBC-FORMAT-KO TO TRUE
                  END-IF
               ELSE
-                 IF LS-CAR IS NOT VBC-MAJ-CHIF
-                    MOVE 42 TO VBC-RC
+                 IF L-CAR IS NOT VBC-MAJ-CHIF
+                    SET VBC-FORMAT-KO TO TRUE
                  END-IF
               END-IF
            END-PERFORM

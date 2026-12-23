@@ -26,8 +26,8 @@
                  '/' '-' '?' ':' '(' ')' '.' ',' "'" '+' ' '.
        DATA DIVISION.
        LOCAL-STORAGE SECTION.
-       01  LS-LONGUEUR              PIC 9(3)  COMP.
-       01  LS-POS                   PIC 9(3)  COMP.
+       01  L-LONGUEUR               PIC 9(3)  COMP.
+       01  L-POS                    PIC 9(3)  COMP.
        LINKAGE SECTION.
        COPY VIRCARL.
        PROCEDURE DIVISION USING VCR-PARMS.
@@ -36,17 +36,17 @@
            GOBACK.
 
        0100-CONTROLER-TEXTE.
-           MOVE 00     TO VCR-RC
+           SET VCR-OK TO TRUE
            MOVE 0      TO VCR-POSITION
            MOVE SPACES TO VCR-CODE-ISO
            MOVE SPACES TO VCR-LIBELLE
            IF NOT VCR-LIBRE AND NOT VCR-IDENTIFIANT
-              MOVE 24 TO VCR-RC
+              SET VCR-TYPE-INCONNU TO TRUE
               MOVE 'TYPE DE TEXTE INCONNU' TO VCR-LIBELLE
            ELSE
               PERFORM 1000-MESURER-LONGUEUR
               PERFORM 2000-CONTROLER-JEU
-              IF VCR-OK AND VCR-IDENTIFIANT AND LS-LONGUEUR > 0
+              IF VCR-OK AND VCR-IDENTIFIANT AND L-LONGUEUR > 0
                  PERFORM 3000-CONTROLER-BARRES
               END-IF
            END-IF
@@ -55,20 +55,20 @@
            END-IF.
 
        1000-MESURER-LONGUEUR.
-           MOVE 0 TO LS-LONGUEUR
-           PERFORM VARYING LS-POS FROM 140 BY -1
-                   UNTIL LS-POS < 1 OR LS-LONGUEUR > 0
-              IF VCR-TEXTE (LS-POS:1) NOT = SPACE
-                 MOVE LS-POS TO LS-LONGUEUR
+           MOVE 0 TO L-LONGUEUR
+           PERFORM VARYING L-POS FROM 140 BY -1
+                   UNTIL L-POS < 1 OR L-LONGUEUR > 0
+              IF VCR-TEXTE (L-POS:1) NOT = SPACE
+                 MOVE L-POS TO L-LONGUEUR
               END-IF
            END-PERFORM.
 
        2000-CONTROLER-JEU.
-           PERFORM VARYING LS-POS FROM 1 BY 1
-                   UNTIL LS-POS > LS-LONGUEUR OR NOT VCR-OK
-              IF VCR-TEXTE (LS-POS:1) IS NOT VCR-LATIN-EPC
-                 MOVE 21     TO VCR-RC
-                 MOVE LS-POS TO VCR-POSITION
+           PERFORM VARYING L-POS FROM 1 BY 1
+                   UNTIL L-POS > L-LONGUEUR OR NOT VCR-OK
+              IF VCR-TEXTE (L-POS:1) IS NOT VCR-LATIN-EPC
+                 SET VCR-HORS-JEU TO TRUE
+                 MOVE L-POS TO VCR-POSITION
                  MOVE 'CARACTERE HORS DU JEU LATIN EPC'
                    TO VCR-LIBELLE
               END-IF
@@ -77,24 +77,24 @@
        3000-CONTROLER-BARRES.
            EVALUATE TRUE
               WHEN VCR-TEXTE (1:1) = '/'
-                 MOVE 22 TO VCR-RC
+                 SET VCR-BARRE-BORD TO TRUE
                  MOVE 1  TO VCR-POSITION
-              WHEN VCR-TEXTE (LS-LONGUEUR:1) = '/'
-                 MOVE 22 TO VCR-RC
-                 MOVE LS-LONGUEUR TO VCR-POSITION
+              WHEN VCR-TEXTE (L-LONGUEUR:1) = '/'
+                 SET VCR-BARRE-BORD TO TRUE
+                 MOVE L-LONGUEUR TO VCR-POSITION
               WHEN OTHER
-                 PERFORM VARYING LS-POS FROM 1 BY 1
-                         UNTIL LS-POS >= LS-LONGUEUR OR NOT VCR-OK
-                    IF VCR-TEXTE (LS-POS:2) = '//'
-                       MOVE 23     TO VCR-RC
-                       MOVE LS-POS TO VCR-POSITION
+                 PERFORM VARYING L-POS FROM 1 BY 1
+                         UNTIL L-POS >= L-LONGUEUR OR NOT VCR-OK
+                    IF VCR-TEXTE (L-POS:2) = '//'
+                       SET VCR-DOUBLE-BARRE TO TRUE
+                       MOVE L-POS TO VCR-POSITION
                     END-IF
                  END-PERFORM
            END-EVALUATE
-           IF VCR-RC = 22
+           IF VCR-BARRE-BORD
               MOVE 'IDENTIFIANT DEBUTANT OU FINISSANT PAR /'
                 TO VCR-LIBELLE
            END-IF
-           IF VCR-RC = 23
+           IF VCR-DOUBLE-BARRE
               MOVE 'IDENTIFIANT CONTENANT //' TO VCR-LIBELLE
            END-IF.

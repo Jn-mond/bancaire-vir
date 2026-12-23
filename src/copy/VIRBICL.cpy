@@ -7,6 +7,8 @@
            05 VBC-BIC               PIC X(11).
       *    O = BIC FOURNI, N = BIC ABSENT (LE BIC EST FACULTATIF)
            05 VBC-PRESENT           PIC X(1).
+              88 VBC-FOURNI                 VALUE 'O'.
+              88 VBC-ABSENT                 VALUE 'N'.
       *    COMPTE RENDU : 00 = BIC VALIDE OU ABSENT
            05 VBC-RC                PIC 9(2).
               88 VBC-OK                     VALUE 00.

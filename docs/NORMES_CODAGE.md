@@ -79,11 +79,11 @@ Relevé du 23/12/2026, par lecture du code de la version 0.4.0. Les écarts de p
 
 **Conforme** : longueur, première lettre et préfixe de tous les noms de programmes, copybooks, étapes et DD ; `PROGRAM-ID` égal au nom du fichier ; aucun `GO TO`, `ALTER`, `NEXT SENTENCE` ni `PERFORM … THRU` ; `FILE STATUS` déclaré pour chaque fichier et contrôlé à l'ouverture.
 
+**Corrigé après la version 0.4.2**, sans changement de résultat : `BLOCK CONTAINS 0` dans toutes les `FD` (règle 3.7), codes retour posés par leur niveau 88 (règle 2.1) dans `VIRBIC`, `VIRCAR`, `VIRIBAN` et `VIRMNT`, préfixe `L-` au lieu de `LS-`. `test_zero_erreur.py` contrôle ces trois points.
+
 | Priorité | Écart | Où | Risque |
 | --- | --- | --- | --- |
-| 2 | `BLOCK CONTAINS 0` absent (règle 3.7) | Toutes les `FD` | Performance sur z/OS |
-| 3 | Codes retour écrits en dur (règle 2.1) | `VIRBIC`, `VIRCAR`, `VIRIBAN`, `VIRMNT` | Écart possible avec le copybook |
-| 3 | Préfixe `LS-` | `VIRBIC`, `VIRCAR`, `VIRIBAN` | Confusion avec la `LINKAGE SECTION` |
+| 3 | Code retour du programme (`W-RC`) écrit en dur (règle 2.1) | `VIRCTL`, `VIRIMP` | Lisibilité |
 
 Noms proches à ne pas confondre : `VIRCAL` est le calendrier, `VIRCAR` le contrôle des caractères. Ils sont conservés, car les renommer toucherait le JCL et les copybooks pour un gain faible.
 

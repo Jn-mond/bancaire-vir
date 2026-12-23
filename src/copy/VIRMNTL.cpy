@@ -12,6 +12,9 @@
       *    D      = PLUS DE 2 DECIMALES DANS LE MESSAGE
       *    O      = MONTANT SUPERIEUR A LA CAPACITE DE LA ZONE
            05 VMT-INDIC             PIC X(1).
+              88 VMT-INDIC-VALIDE           VALUES ' ' 'D' 'O'.
+              88 VMT-INDIC-DECIMALES        VALUE 'D'.
+              88 VMT-INDIC-CAPACITE         VALUE 'O'.
       *    COMPTE RENDU : 00 = MONTANT VALIDE
            05 VMT-RC                PIC 9(2).
               88 VMT-OK                     VALUE 00.
