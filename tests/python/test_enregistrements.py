@@ -21,12 +21,19 @@ POSITIONS_DOSSIER = {
     "TRN-CDTR-ADR-TYP": (380, 380), "TRN-CDTR-TOWN": (381, 415), "TRN-CDTR-CTRY": (416, 417),
     "TRN-CDTR-IBAN": (418, 451), "TRN-RMT-USTRD": (452, 591), "TRN-RMT-COUNT": (592, 593),
     "TRN-AMT-FLAG": (594, 594), "TRN-NOM-FLAG": (595, 595), "TRN-ORIGINE": (596, 596),
-    "TRN-DATE-EXEC": (597, 604),
+    "TRN-DATE-EXEC": (597, 604), "TRN-FORMAT": (605, 608),
+    "TRN-DBTR-DEPT": (609, 678), "TRN-DBTR-SUB-DEPT": (679, 748), "TRN-DBTR-STREET": (749, 818),
+    "TRN-DBTR-BLDG-NB": (819, 834), "TRN-DBTR-BLDG-NAME": (835, 869), "TRN-DBTR-FLOOR": (870, 939),
+    "TRN-DBTR-PO-BOX": (940, 955), "TRN-DBTR-ROOM": (956, 1025), "TRN-DBTR-POST-CD": (1026, 1041),
+    "TRN-DBTR-TOWN-LOC": (1042, 1076), "TRN-DBTR-DISTRICT": (1077, 1111),
+    "TRN-DBTR-CTRY-SUB": (1112, 1146), "TRN-DBTR-ADR-LINE-1": (1147, 1216),
+    "TRN-DBTR-ADR-LINE-2": (1217, 1286), "TRN-CDTR-DEPT": (1287, 1356),
+    "TRN-CDTR-ADR-LINE-2": (1895, 1964), "FILLER": (1965, 2000),
 }
 
 
-def test_virtrn_fait_610_octets_aux_positions_du_dossier():
-    assert e.longueur(e.VIRTRN) == 610
+def test_virtrn_fait_2000_octets_aux_positions_du_dossier():
+    assert e.longueur(e.VIRTRN) == 2000
     positions = e.positions(e.VIRTRN)
     for nom, attendu in POSITIONS_DOSSIER.items():
         assert positions[nom] == attendu, nom
@@ -34,7 +41,7 @@ def test_virtrn_fait_610_octets_aux_positions_du_dossier():
 
 def test_longueurs_des_autres_fichiers_conformes_au_dossier():
     longueurs = {nom: e.longueur(d) for nom, d in e.DISPOSITIONS.items()}
-    assert longueurs == {"VIRTRN": 610, "VIRREJ": 190, "VIRCPT": 150, "VIRHIS": 200,
+    assert longueurs == {"VIRTRN": 2000, "VIRREJ": 190, "VIRCPT": 150, "VIRHIS": 200,
                          "VIRMSG": 80, "VIRCAL": 10, "VIRPRM": 80}
 
 
@@ -48,7 +55,7 @@ def test_ecriture_puis_lecture_restitue_les_valeurs():
     valeurs = {"TRN-MSG-ID": "VIR-2026-12-000001", "TRN-SEQ": 42,
                "TRN-AMOUNT": Decimal("1250.50"), "TRN-CDTR-NAME": "SARL LES ATELIERS DU CANAL"}
     octets = e.ecrire(e.VIRTRN, valeurs)
-    assert len(octets) == 610
+    assert len(octets) == 2000
     relu = e.lire(e.VIRTRN, octets)
     assert relu["TRN-MSG-ID"] == "VIR-2026-12-000001"
     assert relu["TRN-SEQ"] == 42

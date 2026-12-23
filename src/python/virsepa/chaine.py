@@ -28,6 +28,7 @@ import fcntl
 import os
 import shutil
 import subprocess
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -102,6 +103,42 @@ def _basculer(dossier: Path, generation: str) -> None:
     os.replace(temporaire, dossier / "COURANT")
 
 
+@contextmanager
+def verrou(dossier: Path):
+    """Un seul traitement à la fois sur un même état : deux passages simultanés
+    partiraient des mêmes soldes. Le système lève le verrou si l'un meurt."""
+    with open(dossier / "VERROU", "w") as fichier:
+        try:
+            fcntl.flock(fichier, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as erreur:
+            raise OSError(f"une chaîne est déjà en cours sur {dossier}") from erreur
+        yield
+
+
+def publier(dossier: Path, fichiers: dict[str, bytes]) -> str:
+    """Crée la génération qui suit la courante, puis la désigne par COURANT.
+    Tout est sur le disque avant la bascule ; interrompue avant, elle ne laisse
+    qu'un dossier que COURANT ne désigne pas. À appeler sous le verrou."""
+    numero = int(generation_courante(dossier)[1:]) + 1
+    nouvelle = dossier / f"G{numero:04d}"
+    provisoire = dossier / f"G{numero:04d}.tmp"
+    if provisoire.exists():
+        shutil.rmtree(provisoire)
+    provisoire.mkdir()
+    for nom, octets in fichiers.items():
+        (provisoire / f"{nom}.dat").write_bytes(octets)
+    # Reste d'une coupure entre le renommage et la bascule : COURANT ne l'a
+    # jamais désignée, et le verrou garantit que personne ne s'en sert.
+    if nouvelle.exists():
+        shutil.rmtree(nouvelle)
+    for chemin in (*provisoire.iterdir(), provisoire):
+        _synchroniser(chemin)
+    os.replace(provisoire, nouvelle)
+    _synchroniser(dossier)
+    _basculer(dossier, nouvelle.name)
+    return nouvelle.name
+
+
 def initialiser(dossier: Path, comptes: list[dict], parametres: dict,
                 calendrier: tuple[date, date]) -> None:
     """Crée la génération G0001 des fichiers permanents."""
@@ -137,13 +174,7 @@ def executer(dossier: Path, jour: date, remise: bytes | None, travail: Path, xsd
     travail.mkdir(parents=True, exist_ok=False)
     cr = CompteRendu(travail)
     try:
-        # Une seule chaîne à la fois sur un même état : deux passages simultanés
-        # partiraient des mêmes soldes. Le système lève le verrou si l'un meurt.
-        with open(dossier / "VERROU", "w") as verrou:
-            try:
-                fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError as erreur:
-                raise OSError(f"une chaîne est déjà en cours sur {dossier}") from erreur
+        with verrou(dossier):
             _derouler(cr, dossier, jour, remise, xsd, arret_avant, fin_adresses_non_structurees)
     except (OSError, ValueError, etree.LxmlError) as erreur:
         cr.etapes[cr.en_cours] = 12
@@ -166,7 +197,13 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
         return True
 
     for nom, dispo in PERMANENTS.items():
-        donnees = e.octets_fichier(dispo, courant / f"{nom}.dat")
+        try:
+            donnees = e.octets_fichier(dispo, courant / f"{nom}.dat")
+        except ValueError as erreur:
+            if nom != "VIRATT":
+                raise
+            raise ValueError(f"{erreur} ; si l'entrepôt vient d'une version 0.4.x, "
+                             "le convertir par python -m virsepa.reprise (ADR 0009)") from erreur
         if nom == "VIRCPT" and not donnees:  # sinon tout serait rejeté AC01
             raise ValueError(f"{courant / nom}.dat : aucun compte")
 
@@ -228,30 +265,15 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
     # STEP060 : nouvelle génération, seulement si tout s'est bien passé.
     # Elle range aussi les émis et les rejets du jour, entrées de STEP070.
     if "STEP050" in cr.etapes and continuer("STEP060"):
-        numero = int(courant.name[1:]) + 1
-        nouvelle = dossier / f"G{numero:04d}"
-        provisoire = dossier / f"G{numero:04d}.tmp"
-        if provisoire.exists():
-            shutil.rmtree(provisoire)
-        provisoire.mkdir()
-        shutil.copyfile(t["VIRCPTN"], provisoire / "VIRCPT.dat")
-        (provisoire / "VIRHIS.dat").write_bytes((courant / "VIRHIS.dat").read_bytes() + t["VIRHISJ"].read_bytes())
-        shutil.copyfile(t["VIRMSGN"], provisoire / "VIRMSG.dat")
-        shutil.copyfile(t["VIRATT"], provisoire / "VIRATT.dat")
-        for nom in ("VIRCAL", "VIRPRM"):
-            shutil.copyfile(courant / f"{nom}.dat", provisoire / f"{nom}.dat")
-        shutil.copyfile(t["VIREMI"], provisoire / "VIREMI.dat")
-        shutil.copyfile(travail / "VIRREJ.dat", provisoire / "VIRREJ.dat")
-        # Reste d'une coupure entre le renommage et la bascule : COURANT ne l'a
-        # jamais désignée, et le verrou garantit que personne ne s'en sert.
-        if nouvelle.exists():
-            shutil.rmtree(nouvelle)
-        for chemin in (*provisoire.iterdir(), provisoire):
-            _synchroniser(chemin)
-        os.replace(provisoire, nouvelle)
-        _synchroniser(dossier)
-        _basculer(dossier, nouvelle.name)
-        cr.generation = nouvelle.name
+        cr.generation = publier(dossier, {
+            "VIRCPT": t["VIRCPTN"].read_bytes(),
+            "VIRHIS": (courant / "VIRHIS.dat").read_bytes() + t["VIRHISJ"].read_bytes(),
+            "VIRMSG": t["VIRMSGN"].read_bytes(),
+            "VIRATT": t["VIRATT"].read_bytes(),
+            "VIRCAL": (courant / "VIRCAL.dat").read_bytes(),
+            "VIRPRM": (courant / "VIRPRM.dat").read_bytes(),
+            "VIREMI": t["VIREMI"].read_bytes(),
+            "VIRREJ": (travail / "VIRREJ.dat").read_bytes()})
         cr.etapes["STEP060"] = 0
 
     # STEP070 : messages ISO 20022 (pacs.008 vers la place, pain.002 aux

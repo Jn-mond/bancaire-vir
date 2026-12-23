@@ -1,7 +1,7 @@
 # ADR 0007 — Sorties ISO 20022 (pacs.008, pain.002) et BIC déduit de l'IBAN
 
 - Date : 21/12/2026
-- Statut : accepté ; décision 4 modifiée par l'ADR 0008 (un entreposé en retard est émis avec une alerte)
+- Statut : accepté ; décision 4 modifiée par l'ADR 0008 (un entreposé en retard est émis avec une alerte) ; limite d'adresse levée par l'ADR 0009
 
 ## Contexte
 

@@ -4,8 +4,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+**Reprise à faire à l'installation** : convertir les virements entreposés avec `python -m virsepa.reprise <dossier de l'état>` (ADR 0009). Sans elle, la chaîne s'arrête avec le code 12, sans rien changer.
+
+### Ajouté
+
+- Adresse complète du donneur d'ordre et du bénéficiaire, du pain.001 au pacs.008 : tous les champs admis par l'EPC. Seuls la ville et le pays étaient gardés.
+- `virsepa.reprise` et son JCL de référence `VIRJ0090` : conversion de l'entrepôt des versions 0.4.x.
+- Marque de format dans chaque enregistrement VIRTRN : un fichier d'une autre version est refusé.
+
 ### Modifié
 
+- VIRTRN passe de 610 à 2 000 octets.
+- RG-12 contrôle toutes les zones d'adresse, et plus seulement la ville : une rue avec un caractère hors du jeu EPC (`é`, `&`) fait rejeter le virement (FF01).
 - Sous-programmes `VIRBIC`, `VIRCAR`, `VIRIBAN` et `VIRMNT` : codes retour nommés (niveaux 88 des copybooks d'interface) et préfixe `L-` pour la `LOCAL-STORAGE`. Aucun changement de résultat.
 - `BLOCK CONTAINS 0 RECORDS` dans toutes les `FD` : sur z/OS, le système choisit la taille de bloc.
 
