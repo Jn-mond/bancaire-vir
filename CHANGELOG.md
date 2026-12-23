@@ -4,6 +4,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+
+- Aucun test anonyme : un test Python, un scénario ou un cas COBOL qui ne cite aucune règle fait échouer l'intégration continue. Un test Python sans règle donne sa raison avec `technique("raison")`. 45 tests étiquetés, dont 8 rattachés à la règle qu'ils vérifiaient déjà.
+
 ## [0.6.0] - 2026-12-23
 
 Codes de rejet plus précis dans les comptes rendus aux clients (pain.002). **Avant d'installer**, prévenir les clients dont le logiciel lit AM10, AM18 ou RC01. Terminer la chaîne en cours, STEP070 compris, avec la version installée. Aucune reprise de données : un rejet déjà rendu garde son code.

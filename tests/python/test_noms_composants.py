@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.technique("norme de nommage, ADR 0013")
+
 RACINE = Path(__file__).resolve().parents[2]
 # Programmes fournis par z/OS, appelés par le JCL.
 UTILITAIRES = {"SORT", "ICETOOL"}

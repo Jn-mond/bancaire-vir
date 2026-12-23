@@ -555,6 +555,7 @@ def test_rejet_d_origine_inconnue_n_est_pas_emis():
 
 # --- Relecture avant livraison --------------------------------------------------------
 
+@pytest.mark.technique("norme de codage 3.7")
 @pytest.mark.parametrize("programme", list(FICHIERS))
 def test_longueur_declaree_dans_chaque_fd(programme):
     """RECORD CONTAINS doit valoir la longueur de l'enregistrement qui suit.
@@ -570,6 +571,7 @@ def test_longueur_declaree_dans_chaque_fd(programme):
         assert int(declaree) == reelle, nom
 
 
+@pytest.mark.technique("norme de codage 2.1")
 @pytest.mark.parametrize("module", ["SPVIRBIC", "SPVIRCAR", "SPVIRDAT", "SPVIRIBA", "SPVIRMNT"])
 def test_codes_retour_nommes_dans_les_sous_programmes(module):
     """Norme 2.1 et section 1 : un code retour se pose par son niveau 88, déclaré
@@ -580,6 +582,7 @@ def test_codes_retour_nommes_dans_les_sous_programmes(module):
     assert re.findall(r"\bLS-\w+", code) == []
 
 
+@pytest.mark.technique("portabilité, ADR 0002")
 def test_constructions_au_comportement_variable():
     """ADR 0002. INTEGER-OF-DATE exige une date réelle : GnuCOBOL rend 0, Visual COBOL
     arrête le programme. ACCEPT enchaîne les lignes sur z/OS jusqu'à remplir la zone."""
@@ -600,6 +603,7 @@ def test_donnees_sur_disque_avant_la_bascule(etat, tmp_path, monkeypatch):
     assert generation_courante(etat) == "G0001"
 
 
+@pytest.mark.technique("fichier d'entrée abîmé, code retour 12")
 def test_fichier_des_comptes_vide_refuse(etat, tmp_path):
     (etat / "G0001" / "VIRCPT.dat").write_bytes(b"")
     cr = lancer(etat, tmp_path, remise(tx("E1", "1.00")))
@@ -607,6 +611,7 @@ def test_fichier_des_comptes_vide_refuse(etat, tmp_path):
     assert "VIRCPT" in "\n".join(cr.journal)
 
 
+@pytest.mark.regle("RG-01")
 def test_schema_abime_rend_12(etat, tmp_path):
     abime = tmp_path / "abime.xsd"
     abime.write_text("<xs:schema")

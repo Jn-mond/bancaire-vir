@@ -213,6 +213,7 @@ def test_iban_mal_forme_laisse_au_controle_rg07():
 
 # --- Conversion champ par champ ----------------------------------------------
 
+@pytest.mark.technique("conversion de la remise, toutes zones")
 def test_conversion_champ_par_champ():
     [t1, t2, t3, t4] = convertir_remise(remise_type()).transactions
     assert t1["TRN-MSG-ID"] == "VIR-2026-12-02-0001"
@@ -237,6 +238,7 @@ def test_conversion_champ_par_champ():
     assert t1["TRN-NOM-FLAG"] == " "
 
 
+@pytest.mark.regle("RG-04")
 def test_service_porte_au_niveau_transaction_repris():
     remise = remise_type()
     remise.lots[0].svc_lvl = None
@@ -245,6 +247,7 @@ def test_service_porte_au_niveau_transaction_repris():
     assert (t1["TRN-SVC-LVL"], t2["TRN-SVC-LVL"]) == ("SEPA", "")
 
 
+@pytest.mark.regle("RG-06")
 @pytest.mark.parametrize(
     "montant, attendu, indic",
     [("1250.5", Decimal("1250.5"), " "), ("0.01", Decimal("0.01"), " "),
@@ -257,6 +260,7 @@ def test_indicateur_de_montant_pour_un_schema_moins_strict(montant, attendu, ind
     assert _montant(montant) == (attendu, indic)
 
 
+@pytest.mark.regle("RG-06")
 def test_montant_avec_une_decimale_porte_au_centime():
     remise = remise_type()
     remise.lots[0].transactions[0].montant = "1250.5"
@@ -264,6 +268,7 @@ def test_montant_avec_une_decimale_porte_au_centime():
     assert (t1["TRN-AMOUNT"], t1["TRN-AMT-FLAG"]) == (Decimal("1250.50"), " ")
 
 
+@pytest.mark.technique("conversion de la remise, toutes zones")
 @settings(max_examples=60, deadline=None)
 @given(st.integers(min_value=0, max_value=10_000), st.integers(1, 4), st.integers(1, 6))
 def test_aller_retour_remise_generee(graine, nb_lots, nb_tx):
@@ -284,6 +289,7 @@ def test_aller_retour_remise_generee(graine, nb_lots, nb_tx):
 
 # --- Commande en ligne et lecture par le COBOL --------------------------------
 
+@pytest.mark.technique("ligne de commande et codes retour de l'adaptateur")
 def test_commande_ecrit_les_fichiers_et_rend_le_code_retour(tmp_path):
     entree = tmp_path / "remise.xml"
     entree.write_bytes(generateur.vers_xml(remise_type()))
@@ -303,6 +309,7 @@ def test_commande_ecrit_les_fichiers_et_rend_le_code_retour(tmp_path):
     assert subprocess.run(commande, env=env, capture_output=True).returncode == 12
 
 
+@pytest.mark.technique("format de VIRTRN relu par le COBOL")
 def test_le_cobol_relit_le_fichier_produit(tmp_path):
     """Le copybook VIRTRN, compilé, retrouve chaque zone écrite par Python."""
     resultat = convertir_remise(remise_type())

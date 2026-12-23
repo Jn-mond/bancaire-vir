@@ -355,6 +355,8 @@ Le montant maximal du rulebook, 999 999 999,99 euros, est exactement la capacit�
 
 Chaque règle est couverte par au moins un test étiqueté par son numéro. Les scénarios Gherkin en français, dans `specs/*.feature`, sont les critères lisibles par le métier. RG-04, RG-11, RG-13 et RG-17 n'ont pas de scénario : elles sont couvertes par des tests Python.
 
+Aucun test n'est anonyme. Un scénario Gherkin et un cas de test COBOL citent toujours une règle. Un test Python cite une règle avec `regle("RG-xx")`, ou donne sa raison d'être avec `technique("raison")` : format de fichier, norme de codage, outil d'essai. Il ne peut pas faire les deux.
+
 La correspondance entre règles et tests est dans la [matrice de traçabilité](tracabilite.md), produite par `make trace`. Les scénarios ne sont pas recopiés ici, pour n'avoir qu'une seule version de chacun.
 
 ## 9. Méthode et outillage
@@ -363,7 +365,7 @@ La correspondance entre règles et tests est dans la [matrice de traçabilité](
 2. **Rouge** : le test est écrit et échoue.
 3. **Vert** : le code minimal qui le fait passer.
 4. **Remanier** : le code est nettoyé, les tests restent verts.
-5. **Tracer** : une règle livrée sans test, ou un test qui cite une règle inconnue, fait échouer l'intégration continue.
+5. **Tracer** : une règle livrée sans test, un test qui cite une règle inconnue, ou un test sans règle ni raison technique, fait échouer l'intégration continue.
 6. **Livrer** : PR, CI verte, étiquette, recette, puis production après approbation ([processus de livraison](CONTRIBUER.md)).
 
 | Besoin | Outil |
@@ -396,19 +398,19 @@ Les rapports de tests sont dans `docs/rapports/`, le détail des versions dans l
 
 ## 11. Points ouverts
 
-La version 1.0 prévoyait six travaux. Quatre ont été faits le 23/12/2026 :
+La version 1.0 prévoyait six travaux. Cinq ont été faits le 23/12/2026 :
 
 - compilation avec Visual COBOL : résultats et écarts dans l'ADR 0002, à refaire à chaque lot ;
 - liste ISO des codes (R10) : tous les codes de la section 6 y figurent, en vigueur ; ceux de RG-03 et RG-22 ont été remplacés par des codes plus précis (ADR 0014) ;
 - annexe IV du rulebook v1.2 (R1) : aucun effet sur les règles ;
-- registre IBAN (R5) : 89 pays comparés, longueur et structure, aucun écart.
+- registre IBAN (R5) : 89 pays comparés, longueur et structure, aucun écart ;
+- tests sans règle : refusés par l'intégration continue (section 8).
 
-Restent la vérification du bénéficiaire, dont seule l'analyse d'impact est faite, et le contrôle des tests sans règle.
+Reste la vérification du bénéficiaire, dont seule l'analyse d'impact est faite.
 
 | Sujet | Situation | Suite |
 | --- | --- | --- |
 | Vérification du bénéficiaire (R7, R14 à R17) | Obligatoire depuis le 09/10/2025, absente de la chaîne. [Analyse d'impact](analyses/VERIFICATION_BENEFICIAIRE.md) faite : la vérification suit le dépôt de la remise, donc en amont de la chaîne de nuit | Service de vérification dans un périmètre à part ; ici, une règle qui applique les décisions et rejette les virements écartés |
-| Test sans règle | Un test Python qui ne cite aucune règle ne bloque pas la CI | Exiger une règle, ou une étiquette « technique » |
 | z/OS | Aucun JCL exécuté | Trouver un environnement |
 | Fin des adresses non structurées | Date non fixée par l'EPC | Mettre à jour `PRM-FIN-ADR-NS` à sa publication |
 | Date de traitement fausse mais présente au calendrier | Acceptée : la chaîne fait confiance à l'ordonnanceur | À traiter avec l'ordonnancement |

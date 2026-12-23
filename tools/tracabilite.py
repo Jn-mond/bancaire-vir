@@ -8,7 +8,9 @@ cherche les numéros RG-xx dans les trois familles de tests :
 
 Écrit docs/tracabilite.md et échoue (code 1) si :
   - une règle « livree » ou « en_cours » n'a aucun test ;
-  - un test cite une règle absente du référentiel.
+  - un test cite une règle absente du référentiel ;
+  - un scénario ou un cas de test COBOL ne cite aucune règle.
+Les tests Python sans règle sont refusés par tests/python/conftest.py.
 """
 
 from __future__ import annotations
@@ -19,6 +21,8 @@ import sys
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
+
+from behave.parser import parse_feature
 
 RACINE = Path(__file__).resolve().parents[1]
 MOTIF = re.compile(r"RG-\d{2}")
@@ -48,6 +52,25 @@ def collecter() -> dict[str, dict[str, set[str]]]:
     return couverture
 
 
+def scenarios_sans_regle(texte: str) -> list[str]:
+    """Noms des scénarios et plans de scénario sans étiquette @RG-xx, héritage compris."""
+    anonymes = [s.name.split(" -- @")[0]  # behave ajoute « -- @1.1 » au nom d'un exemple
+                for s in parse_feature(texte).walk_scenarios(with_outlines=True)
+                if not any(MOTIF.fullmatch(etiquette) for etiquette in s.effective_tags)]
+    return list(dict.fromkeys(anonymes))
+
+
+def cas_cobol(source: str) -> list[str]:
+    """Libellés des cas d'un programme de test : les constantes PIC X(40)."""
+    code = "\n".join(ligne for ligne in source.splitlines() if ligne[6:7] != "*")
+    return re.findall(r"PIC X\(40\)\s+VALUE\s+'([^']*)'", code)
+
+
+def cas_cobol_sans_regle(source: str) -> list[str]:
+    cas = cas_cobol(source)
+    return [libelle for libelle in cas if not MOTIF.match(libelle)] if cas else ["aucun cas trouvé"]
+
+
 def main() -> int:
     regles = lire_regles()
     couverture = collecter()
@@ -73,6 +96,10 @@ def main() -> int:
             erreurs.append(f"{rg} ({regle['statut']}) n'a aucun test")
     for rg in sorted(set(couverture) - set(regles)):
         erreurs.append(f"{rg} est cité par un test mais absent de specs/regles.csv")
+    for motif, sans_regle in (("specs/*.feature", scenarios_sans_regle), ("tests/cobol/UT*.cbl", cas_cobol_sans_regle)):
+        for chemin in sorted(RACINE.glob(motif)):
+            for nom in sans_regle(chemin.read_text(encoding="utf-8")):
+                erreurs.append(f"{chemin.name}, « {nom} » : aucune règle citée")
 
     (RACINE / "docs/tracabilite.md").write_text("\n".join(lignes) + "\n", encoding="utf-8")
     livrees = sum(r["statut"] == "livree" for r in regles.values())

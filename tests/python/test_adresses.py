@@ -52,6 +52,7 @@ def attendue(valeurs: dict, lignes=()) -> list[tuple[str, str]]:
     return [*champs, ("Ctry", "FR"), *(("AdrLine", ligne) for ligne in lignes)]
 
 
+@pytest.mark.technique("format de VIRTRN comparé aux schémas de l'EPC")
 def test_les_zones_couvrent_exactement_l_adresse_du_schema_epc():
     """Si l'EPC ajoute ou élargit un champ, ce test le dit."""
     xs = {"x": "http://www.w3.org/2001/XMLSchema"}
@@ -186,6 +187,7 @@ def test_reprise_puis_emission(etat, tmp_path, nombre):
     assert ville == "STUTTGART"
 
 
+@pytest.mark.technique("outil de reprise de l'entrepôt au format 0.5.0")
 def test_reprise_sans_objet_ne_change_rien(etat, tmp_path):
     avant = contenu(etat)
     assert reprise.main([str(etat)]) == 0  # entrepôt vide
@@ -196,6 +198,7 @@ def test_reprise_sans_objet_ne_change_rien(etat, tmp_path):
     assert contenu(etat) == avant
 
 
+@pytest.mark.technique("outil de reprise de l'entrepôt au format 0.5.0")
 @pytest.mark.parametrize("abimer", [
     lambda o: o[:-1],                                    # coupé
     lambda o: o[:595] + b"Z" + o[596:],                  # origine inconnue
@@ -213,6 +216,7 @@ def test_reprise_refuse_un_entrepot_douteux(etat, tmp_path, abimer):
     assert contenu(etat) == avant
 
 
+@pytest.mark.technique("outil de reprise de l'entrepôt au format 0.5.0")
 def test_reprise_refusee_pendant_une_chaine(etat, tmp_path):
     import fcntl
     entreposer(etat, tmp_path)
