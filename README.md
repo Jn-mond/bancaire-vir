@@ -8,7 +8,7 @@ La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remi
 
 | Lot | Contenu | État |
 | --- | --- | --- |
-| 0 | Dossier de spécifications (21 règles sourcées) | Validé (version 1.0) |
+| 0 | [Dossier de spécifications](docs/SPECIFICATION.md) (22 règles sourcées) | Version 2.0, à jour de la 0.5.1 |
 | 1 | Socle, contrôles unitaires | Terminé : IBAN, BIC, montant, jeu de caractères |
 | 2 | Adaptateur d'entrée pain.001 | Terminé : schéma EPC, nombre et total déclarés, conversion en VIRTRN |
 | 3 | Moteur COBOL VIRCTL, VIRIMP, VIRBCL et chaîne de nuit | Terminé : 19 règles livrées sur 21, reprise sans double débit, bouclage |
@@ -17,7 +17,7 @@ La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remi
 
 ## Méthode
 
-1. **Spécifier** : chaque règle RG-xx est décrite et sourcée dans le dossier de spécifications, puis listée dans `specs/regles.csv`.
+1. **Spécifier** : chaque règle RG-xx est décrite et sourcée dans le [dossier de spécifications](docs/SPECIFICATION.md), puis listée dans `specs/regles.csv`.
 2. **Écrire le test d'abord** : cas unitaires COBOL, propriétés Hypothesis, scénarios Gherkin en français étiquetés `@RG-xx`.
 3. **Coder** jusqu'au vert, puis remanier.
 4. **Tracer** : `make trace` produit `docs/tracabilite.md` et échoue si une règle livrée n'a pas de test.
@@ -135,7 +135,7 @@ Au premier passage, les virements de plus de 30 jours quittent `VIRHIS` pour `VI
 
 ## Références
 
-Les textes officiels (rulebook SCT 2025 de l'EPC, guides de mise en œuvre ISO 20022, registre IBAN SWIFT, règlements (UE) 260/2012 et 2024/886, Code monétaire et financier) sont listés avec leurs versions dans le dossier de spécifications, section 2.
+Les textes officiels (rulebook SCT 2025 de l'EPC, guides de mise en œuvre ISO 20022, registre IBAN SWIFT, règlements (UE) 260/2012 et 2024/886, Code monétaire et financier) sont listés avec leurs versions dans le [dossier de spécifications](docs/SPECIFICATION.md), section 2.
 
 ---
 Jean Markenson Mondesir — TRINOVA Consulting

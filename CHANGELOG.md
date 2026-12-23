@@ -4,6 +4,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Documentation
+
+- Dossier de spécifications 2.0 dans le dépôt (`docs/SPECIFICATION.md`), à jour de la version 0.5.1. Un test compare ses tableaux au code : règles, codes de rejet, formats, étapes, capacités.
+
 ## [0.5.1] - 2026-12-23
 
 Écarts trouvés en comparant la version 0.5.0 au dossier de spécifications (ADR 0012). Terminer la chaîne en cours, STEP070 compris, avec la version installée avant de passer à celle-ci. Aucune reprise de données.
