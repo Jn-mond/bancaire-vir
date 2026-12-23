@@ -18,7 +18,7 @@ feature/…  ──PR + CI──▶  main  ──étiquette vX.Y.Z──▶  ima
 - Rien n'arrive dans `main` sans une pull request (PR) dont la CI est verte et qui a été relue.
 - Les branches de travail sont courtes : quelques jours au plus. Un lot important se découpe en plusieurs PR.
 - **Un environnement n'est pas une branche.** On construit une seule fois, à partir d'une étiquette de version, et on promeut le même artefact de la recette vers la production. Ce qui part en production a donc passé la recette, octet pour octet.
-- Pour toute règle de gestion nouvelle ou modifiée, on écrit d'abord ses tests, puis le code (voir [la méthode du README](../README.md#méthode)).
+- Pour toute règle de gestion nouvelle ou modifiée, on écrit d'abord ses tests, puis le code (voir [la méthode du README](../README.md#méthode)). Chaque test cite sa règle ; un test Python sans règle donne sa raison avec `@pytest.mark.technique("raison")`.
 - Tout nouveau code COBOL ou JCL, et tout programme modifié, respecte les [normes de codage](NORMES_CODAGE.md).
 - Toute décision d'architecture ou d'interprétation d'une règle fait l'objet d'un ADR (`docs/adr/`).
 

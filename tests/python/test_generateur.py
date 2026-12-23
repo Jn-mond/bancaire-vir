@@ -1,11 +1,14 @@
 """Générateur de remises synthétiques : les remises produites sont valides
 au sens du schéma EPC et leurs IBAN français ont une clé RIB juste."""
 
+import pytest
 from lxml import etree
 from schwifty import IBAN
 
 from conftest import RACINE
 from virsepa import generateur
+
+pytestmark = pytest.mark.technique("générateur de remises d'essai")
 
 XSD = etree.XMLSchema(etree.parse(str(RACINE / "schemas/EPC132-08_2025_V1.0_pain.001.001.09.xsd")))
 

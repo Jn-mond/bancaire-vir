@@ -8,6 +8,8 @@ spécifications (section 7) et l'égalité avec les copybooks versionnés.
 
 from decimal import Decimal
 
+import pytest
+
 from conftest import RACINE
 from virsepa import enregistrements as e
 
@@ -33,6 +35,7 @@ POSITIONS_DOSSIER = {
 }
 
 
+@pytest.mark.technique("format des enregistrements")
 def test_virtrn_fait_2000_octets_aux_positions_du_dossier():
     assert e.longueur(e.VIRTRN) == 2000
     positions = e.positions(e.VIRTRN)
@@ -40,18 +43,21 @@ def test_virtrn_fait_2000_octets_aux_positions_du_dossier():
         assert positions[nom] == attendu, nom
 
 
+@pytest.mark.technique("format des enregistrements")
 def test_longueurs_des_autres_fichiers_conformes_au_dossier():
     longueurs = {nom: e.longueur(d) for nom, d in e.DISPOSITIONS.items()}
     assert longueurs == {"VIRTRN": 2000, "VIRREJ": 200, "VIRCPT": 150, "VIRHIS": 200,
                          "VIRMSG": 80, "VIRRCU": 100, "VIRCAL": 10, "VIRPRM": 80}
 
 
+@pytest.mark.technique("format des enregistrements")
 def test_zone_signee_en_tete_separee():
     octets = e.ecrire(e.VIRCPT, {"CPT-SOLDE": Decimal("-1250.50")})
     assert octets[35:51] == b"-000000000125050"
     assert e.lire(e.VIRCPT, octets)["CPT-SOLDE"] == Decimal("-1250.50")
 
 
+@pytest.mark.technique("format des enregistrements")
 def test_ecriture_puis_lecture_restitue_les_valeurs():
     valeurs = {"TRN-MSG-ID": "VIR-2026-12-000001", "TRN-SEQ": 42,
                "TRN-AMOUNT": Decimal("1250.50"), "TRN-CDTR-NAME": "SARL LES ATELIERS DU CANAL"}
@@ -65,12 +71,14 @@ def test_ecriture_puis_lecture_restitue_les_valeurs():
     assert octets[287:298] == b"00000125050"
 
 
+@pytest.mark.regle("RG-12")
 def test_caractere_hors_latin1_remplace_par_un_octet_hors_jeu_epc():
     octets = e.ecrire(e.VIRTRN, {"TRN-CDTR-NAME": "Café Žižek"})
     nom = octets[309:379]
     assert nom.startswith(b"Caf\xe9 \x1ai\x1aek")
 
 
+@pytest.mark.technique("format des enregistrements")
 def test_copybooks_versionnes_egaux_a_la_generation():
     for nom, dispo in e.DISPOSITIONS.items():
         versionne = (RACINE / f"src/copy/CP{nom}.cpy").read_text()

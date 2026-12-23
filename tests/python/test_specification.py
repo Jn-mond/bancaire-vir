@@ -13,6 +13,8 @@ import pytest
 from virsepa import chaine
 from virsepa import enregistrements as e
 
+pytestmark = pytest.mark.technique("dossier de spécifications comparé au code")
+
 RACINE = Path(__file__).resolve().parents[2]
 CODE = re.compile(r"\b(?:FF01|AM\d{2}|AG02|AC\d{2}|RC0[14]|RR0\d|MS03|TM01|DT01)\b")
 

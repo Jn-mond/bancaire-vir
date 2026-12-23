@@ -28,6 +28,7 @@ def test_banque_absente_de_l_annuaire():
     assert annuaire.bic_de("XX1234567890123456") is None
 
 
+@pytest.mark.regle("RG-22")
 @pytest.mark.parametrize("iban, attendu", [
     ("FR1420041010050500013M02606", "20041"),
     ("IT60X0542811101000000123456", "05428"),
@@ -37,6 +38,7 @@ def test_code_banque_lu_aux_positions_du_registre(iban, attendu):
     assert annuaire.code_banque(iban) == attendu
 
 
+@pytest.mark.regle("RG-22")
 @pytest.mark.parametrize("iban, attendu", [
     ("FR1420041010050500013M02606", True),
     ("FR1420041010050500013M02607", False),  # clé fausse
@@ -48,6 +50,7 @@ def test_iban_bien_forme_comme_spviriba(iban, attendu):
     assert annuaire.iban_bien_forme(iban) is attendu
 
 
+@pytest.mark.regle("RG-22")
 def test_bic_de_l_annuaire_au_format_iso_9362_et_de_test():
     for pays in ("FR", "DE", "BE", "ES", "IT", "NL"):
         for banque in annuaire.banques(pays):
