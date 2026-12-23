@@ -102,7 +102,7 @@ flowchart TD
 
 Sur le poste, dans Docker et en intégration continue, ces étapes sont enchaînées par `virsepa.chaine` (Python). Le JCL est une référence, jamais exécutée sur z/OS (ADR 0005).
 
-Les contrôles unitaires sont des sous-programmes sans accès fichier : SPVIRIBA (IBAN), SPVIRBIC (BIC), SPVIRMNT (montant), SPVIRCAR (jeu de caractères).
+Les contrôles unitaires sont des sous-programmes sans accès fichier : SPVIRIBA (IBAN), SPVIRBIC (BIC), SPVIRMNT (montant), SPVIRCAR (jeu de caractères), SPVIRDAT (date réelle et numéro de jour).
 
 ### Codes retour
 
@@ -154,7 +154,7 @@ Vingt-deux règles, chacune rattachée à sa source. « Choix projet » signale 
 | RG-13 | Virement | EndToEndId présent, 35 caractères au plus ; un seul motif non structuré, 140 caractères au plus. Longueurs assurées par le schéma ; PGVIRCTL refuse aussi un EndToEndId fait d'espaces | FF01, pour la remise ou pour le virement | R1 AT-T009 et AT-T014, R2 |
 | RG-14 | Virement | Pas de doublon : même compte débité, EndToEndId, montant et IBAN du bénéficiaire déjà acceptés dans la période de recherche, dans l'entrepôt ou plus tôt dans la même remise | AM05 | R3 ; critères et durée : choix projet, ADR 0006 et 0008 |
 | RG-15 | Imputation | Solde disponible (solde + découvert autorisé) supérieur ou égal au montant. Les virements entreposés sont débités avant la remise du jour, les plus anciens d'abord ; dans une remise, l'ordre est celui du fichier | AM04 | R10, R2 § 2.2.2 ; ordre : choix projet, ADR 0012 |
-| RG-16 | Dates | Date demandée passée ou du jour : exécution le jour de traitement. Jour non ouvrable de T2 : jour ouvrable suivant. Date future : entreposage. Date au-delà de l'horizon : rejet | DT01 (horizon dépassé) | R1 § 4.2.1, R8, R13 ; entreposage et horizon : choix projet, ADR 0006 |
+| RG-16 | Dates | Date demandée passée ou du jour : exécution le jour de traitement. Jour non ouvrable de T2 : jour ouvrable suivant. Date future : entreposage. Date au-delà de l'horizon : rejet. Date impossible, que le schéma exclut à la réception : donnée abîmée, la chaîne s'arrête (code 12) | DT01 (horizon dépassé) | R1 § 4.2.1, R8, R13 ; entreposage et horizon : choix projet, ADR 0006 |
 | RG-17 | Virement | Adresse, si fournie : structurée ou hybride, avec ville et pays. Non structurée : acceptée avant la date de fin paramétrée, refusée à partir de ce jour-là ; toujours acceptée si la date est à zéro | RR02 (donneur d'ordre), RR03 (bénéficiaire) | R1 AT-P005 et AT-E004, R2, R9, R3 |
 | RG-18 | Émission | Date de règlement = date d'exécution, un jour ouvrable de T2, jamais avant la date demandée. La banque du bénéficiaire est créditée au plus tard à la fin du jour ouvrable suivant la réception de l'ordre | Date incohérente : code 12, aucun message émis. Virement entreposé réglé après son échéance : émis, avec une alerte et le code 4 | R1 § 4.2.3, R8, R11, ADR 0007 et 0008 |
 | RG-19 | Compte rendu | Un pain.002 par remise qui a des rejets, aucun sinon. Statut RJCT et code motif obligatoires ; références du client rendues à l'identique, espaces de bord compris | Message invalide : code 12, aucun message émis | R2 § 2.2, ADR 0007 et 0012 |
@@ -387,11 +387,10 @@ Les rapports de tests sont dans `docs/rapports/`, le détail des versions dans l
 
 ## 11. Points ouverts
 
-La version 1.0 prévoyait les six premiers travaux. Ils ne sont pas faits.
+La version 1.0 prévoyait les cinq premiers travaux. Ils ne sont pas faits. Le sixième, la compilation avec Visual COBOL, a été fait le 23/12/2026 : résultats et écarts dans l'ADR 0002, à refaire à chaque lot.
 
 | Sujet | Situation | Suite |
 | --- | --- | --- |
-| Visual COBOL | Compilation prévue à chaque lot, jamais faite. Seul GnuCOBOL a compilé le code | Compiler et tester, écarts consignés dans l'ADR 0002 |
 | Vérification du bénéficiaire (R7) | Obligatoire depuis le 09/10/2025, absente de la chaîne | Analyse d'impact, à partir du texte du règlement |
 | Codes ISO hors liste EPC (R10) | Définitions recoupées sur des documents publics, pas lues dans la liste officielle | Relire la liste officielle |
 | Rulebook v1.2 (R1) | Règles lues dans la v1.0 | Relire son annexe IV |
