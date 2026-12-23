@@ -8,6 +8,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 - Analyse d'impact de la vérification du bénéficiaire, à partir du règlement (UE) 2024/886, des réponses de la Commission européenne et des documents de l'EPC et du CFONB : `docs/analyses/VERIFICATION_BENEFICIAIRE.md`.
 - `CONTRIBUER.md` : la règle GitHub des étiquettes `v*` interdit aussi leur création.
+- Sources officielles relues : liste ISO des codes de rejet, annexe IV du rulebook SCT v1.2, registre IBAN de SWIFT. Aucun écart sur les règles ni sur la table IBAN ; des codes plus précis restent à décider (dossier de spécifications, section 11).
 
 ## [0.5.2] - 2026-12-23
 

@@ -28,16 +28,16 @@ Chaque règle renvoie à l'un de ces textes. Les versions de R1 à R10 ont été
 
 | Code | Texte | Émetteur | Version et dates | Ce que le projet en tire |
 | --- | --- | --- | --- | --- |
-| R1 | SEPA Credit Transfer Scheme Rulebook 2025 (EPC125-05) | EPC | v1.2 publiée le 30/09/2026 ; règles lues dans la v1.0, en vigueur depuis le 05/10/2025 | Montant, euro, délai, IBAN, BIC, motifs de rejet, adresses |
+| R1 | SEPA Credit Transfer Scheme Rulebook 2025 (EPC125-05) | EPC | v1.2, en vigueur depuis le 30/09/2026 ; règles lues dans la v1.0, changements lus dans l'annexe IV de la v1.2 | Montant, euro, délai, IBAN, BIC, motifs de rejet, adresses |
 | R2 | SCT Customer-to-PSP Implementation Guidelines 2025 (EPC132-08) | EPC | v1.0 du 28/11/2024, en vigueur le 05/10/2025 | Messages pain.001.001.09 et pain.002.001.10, jeu de caractères, longueurs, codes de statut |
 | R3 | Guidance on Reason Codes for SCT R-transactions (EPC135-18) | EPC | v6.0 du 28/11/2024 | Codes ISO de rejet et leur usage |
 | R4 | SCT Inter-PSP Implementation Guidelines 2025 (EPC115-06) | EPC | v1.0 du 28/11/2024, en vigueur le 05/10/2025 | Message pacs.008.001.08 |
-| R5 | IBAN Registry, norme ISO 13616 | SWIFT | Données reprises par le paquet schwifty, version figée (ADR 0003) | Longueur et structure de l'IBAN par pays |
+| R5 | IBAN Registry, norme ISO 13616 | SWIFT | Données reprises par le paquet schwifty, version figée (ADR 0003) ; comparées au fichier de SWIFT le 23/12/2026 | Longueur et structure de l'IBAN par pays |
 | R6 | Règlement (UE) n° 260/2012 | Parlement européen et Conseil | 14/03/2012, modifié par R7 | IBAN obligatoire, format XML ; IBAN seul suffisant (art. 5, § 7) |
 | R7 | Règlement (UE) 2024/886 | Parlement européen et Conseil | 13/03/2024 | Vérification du bénéficiaire, obligatoire en zone euro depuis le 09/10/2025 : [analyse d'impact](analyses/VERIFICATION_BENEFICIAIRE.md), point ouvert (section 11) |
 | R8 | Code monétaire et financier, art. L133-4, L133-9, L133-13 | République française | En vigueur depuis le 13/01/2018 | Jour ouvrable, moment de réception, délai d'exécution |
 | R9 | Provision of Addresses under the EPC Payment Schemes (EPC153-22) | EPC | v2.0, puis v2.1 | Adresses structurées, hybrides, non structurées |
-| R10 | Liste externe ISO 20022 ExternalStatusReason1Code | ISO 20022 Registration Authority | Liste publiée sur iso20022.org | Codes de rejet hors liste EPC |
+| R10 | Liste externe ISO 20022 ExternalStatusReason1Code | ISO 20022 Registration Authority | Édition 3Q2026, v1 | Codes de rejet : définitions, et codes hors liste EPC |
 | R11 | Directive (UE) 2015/2366, art. 78 et 83 | Parlement européen et Conseil | 25/11/2015 | Moment de réception, délai D+1 (ADR 0007) |
 | R12 | Code de commerce, art. L123-22 ; Code monétaire et financier, art. L561-12 | République française | — | Conservation dix ans et cinq ans (ADR 0011) |
 | R13 | Calendrier de T2, communiqué du 14/12/2000 | BCE | En vigueur depuis 2002 | Jours ouvrables |
@@ -48,7 +48,7 @@ Chaque règle renvoie à l'un de ces textes. Les versions de R1 à R10 ont été
 
 Deux points datés :
 
-- **Rulebook v1.2** : selon l'EPC, elle ne change aucune règle métier par rapport à la v1.1, hormis la date de fin des adresses non structurées.
+- **Rulebook v1.2** : d'après son annexe IV, les v1.1 et v1.2 ne changent que la date de fin des adresses non structurées.
 - **Adresses non structurées** : la fin était fixée au 22/11/2026 (v1.0), puis au 15/11/2026 (v1.1). En septembre 2026, l'EPC l'a repoussée à une date non encore fixée. C'est un paramètre (RG-17).
 
 Les messages sont validés contre les schémas XSD de l'EPC, plus stricts que ceux de la norme ISO (ADR 0004, `schemas/SOURCE.md`).
@@ -208,8 +208,8 @@ Liste « EPC » : code prévu par R2 § 2.2.2. Liste « ISO » : autre code que 
 | AM05 | Duplication | RG-02, RG-14 | EPC |
 | AC01 | Incorrect Account Number | RG-07, RG-08 | EPC |
 | RC01 | Bank Identifier Incorrect | RG-10, RG-22 | EPC |
-| RR02 | Missing Debtor's Name Or Address | RG-11, RG-17 | EPC |
-| RR03 | Missing Creditor's Name Or Address | RG-11, RG-17 | EPC |
+| RR02 | Missing Debtor Name Or Address | RG-11, RG-17 | EPC |
+| RR03 | Missing Creditor Name Or Address | RG-11, RG-17 | EPC |
 | AM01 | Zero Amount | RG-06 | ISO |
 | AM02 | Not Allowed Amount | RG-06 | ISO |
 | AM03 | Not Allowed Currency | RG-05 | ISO |
@@ -222,7 +222,7 @@ Liste « EPC » : code prévu par R2 § 2.2.2. Liste « ISO » : autre code que 
 | AG02 | Invalid Bank Operation Code. Le schéma rejette déjà tout service autre que SEPA | Réservé | EPC |
 | MS03 | Not Specified Reason Agent Generated. Cas où la loi interdit un code précis | Réservé | EPC |
 | RR04 | Regulatory Reason. Filtrage hors périmètre | Réservé | EPC |
-| TM01 | Cut Off Time. Heure limite hors périmètre | Réservé | EPC |
+| TM01 | Invalid Cut Off Time. Heure limite hors périmètre | Réservé | EPC |
 
 En seconde barrière, AM01, AM02, RR02 et RR03 pour RG-11, et RC01 pour RG-10, ne peuvent pas sortir tant que l'entrée est validée par le schéma de l'EPC. Ils serviraient si les virements arrivaient par un autre canal (ADR 0004).
 
@@ -392,14 +392,19 @@ Les rapports de tests sont dans `docs/rapports/`, le détail des versions dans l
 
 ## 11. Points ouverts
 
-La version 1.0 prévoyait les cinq premiers travaux. Du premier, seule l'analyse d'impact est faite ; les quatre autres ne le sont pas. Le sixième, la compilation avec Visual COBOL, a été fait le 23/12/2026 : résultats et écarts dans l'ADR 0002, à refaire à chaque lot.
+La version 1.0 prévoyait six travaux. Quatre ont été faits le 23/12/2026 :
+
+- compilation avec Visual COBOL : résultats et écarts dans l'ADR 0002, à refaire à chaque lot ;
+- liste ISO des codes (R10) : les 19 codes de la section 6 y figurent, tous en vigueur ; un point reste à décider, ci-dessous ;
+- annexe IV du rulebook v1.2 (R1) : aucun effet sur les règles ;
+- registre IBAN (R5) : 89 pays comparés, longueur et structure, aucun écart.
+
+Restent la vérification du bénéficiaire, dont seule l'analyse d'impact est faite, et le contrôle des tests sans règle.
 
 | Sujet | Situation | Suite |
 | --- | --- | --- |
 | Vérification du bénéficiaire (R7, R14 à R17) | Obligatoire depuis le 09/10/2025, absente de la chaîne. [Analyse d'impact](analyses/VERIFICATION_BENEFICIAIRE.md) faite : la vérification suit le dépôt de la remise, donc en amont de la chaîne de nuit | Service de vérification dans un périmètre à part ; ici, une règle qui applique les décisions et rejette les virements écartés |
-| Codes ISO hors liste EPC (R10) | Définitions recoupées sur des documents publics, pas lues dans la liste officielle | Relire la liste officielle |
-| Rulebook v1.2 (R1) | Règles lues dans la v1.0 | Relire son annexe IV |
-| Registre IBAN (R5) | Table issue de schwifty, pas confrontée à la publication de SWIFT | Comparer une fois |
+| Codes ISO plus précis (R10) | La liste officielle réserve AM18 au cas où le niveau de l'erreur est inconnu ; la chaîne le connaît. RC01 y désigne un BIC mal formé ; RG-22 l'emploie pour une banque inconnue, sans BIC fourni | Décider : AM16 et AM19 pour la remise, AM17 et AM20 pour le lot ; RC04 pour RG-22 |
 | Test sans règle | Un test Python qui ne cite aucune règle ne bloque pas la CI | Exiger une règle, ou une étiquette « technique » |
 | z/OS | Aucun JCL exécuté | Trouver un environnement |
 | Fin des adresses non structurées | Date non fixée par l'EPC | Mettre à jour `PRM-FIN-ADR-NS` à sa publication |

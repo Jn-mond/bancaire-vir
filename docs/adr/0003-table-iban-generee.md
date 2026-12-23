@@ -14,5 +14,5 @@ Le copybook `src/copy/VIRIBTB.cpy` est produit par `tools/gen_table_iban.py` à 
 ## Conséquences
 
 - Une mise à jour du registre se fait en changeant la version de schwifty puis en lançant `make table-iban`.
-- Point ouvert R5 : confronter une fois la table à la release SWIFT en vigueur, au lot 1.
-- Les tests de propriétés comparent le verdict du COBOL à celui de schwifty. L'oracle est indépendant pour l'algorithme (lecture du format, calcul de clé), pas pour les données : la table et l'oracle partagent la même source. D'où le point ouvert R5.
+- Table comparée au registre publié par SWIFT le 23/12/2026 : 89 pays, longueur et structure identiques, position par position. À refaire quand la version de schwifty change.
+- Les tests de propriétés comparent le verdict du COBOL à celui de schwifty. L'oracle est indépendant pour l'algorithme (lecture du format, calcul de clé), pas pour les données : la table et l'oracle partagent la même source. D'où la comparaison avec le fichier de SWIFT.
