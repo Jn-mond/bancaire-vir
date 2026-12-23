@@ -13,7 +13,7 @@ La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remi
 | 2 | Adaptateur d'entrée pain.001 | Terminé : schéma EPC, nombre et total déclarés, conversion en VIRTRN |
 | 3 | Moteur COBOL VIRCTL, VIRIMP, VIRBCL et chaîne de nuit | Terminé : 19 règles livrées sur 21, reprise sans double débit, bouclage |
 | 4 | Sorties pain.002 et pacs.008 | Terminé : comptes rendus des seuls rejets, émission réglée à la date d'exécution, BIC déduit de l'IBAN ; 22 règles livrées sur 22 |
-| 5 | Documentation et publication | À faire |
+| 5 | Adresse complète, remises retenues dès leur réception, purge de l'historique avec archivage | Terminé : reprise des versions 0.4.x, bouclage étendu à la purge, 22 règles sur 22 ([rapport](docs/rapports/RAPPORT_LOT5.md)) |
 
 ## Méthode
 
@@ -126,6 +126,8 @@ L'enregistrement VIRTRN a changé de longueur. Terminer la chaîne en cours avec
 ```bash
 PYTHONPATH=src/python python3 -m virsepa.reprise <dossier de l'état>
 ```
+
+Au premier passage, les virements de plus de 30 jours quittent `VIRHIS` pour `VIRHISA`. Ne pas supprimer d'anciennes générations sans avoir mis leurs `VIRHISA` à l'abri (ADR 0011).
 
 ## Références
 
