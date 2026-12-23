@@ -55,7 +55,8 @@ FICHIERS = {
                "VIRVAL": W, "VIRATT": W, "VIRREJC": W, "VIRMSGN": W},
     "VIRIMP": {"VIRPRM": W, "VIRCPT": G, "VIRVAL": W,
                "VIRCPTN": W, "VIRHISJ": W, "VIREMI": W, "VIRREJI": W},
-    "VIRBCL": {"VIRTRN": W, "VIREMI": W, "VIRATT": W, "VIRREJC": W, "VIRREJI": W,
+    "VIRBCL": {"VIRRCU": W, "VIRREJA": W, "VIRATTV": G,
+               "VIRTRN": W, "VIREMI": W, "VIRATT": W, "VIRREJC": W, "VIRREJI": W,
                "VIRCPT": G, "VIRCPTN": W, "VIRHISJ": W, "VIRHIS": G, "VIRHISN": W, "VIRHISA": W},
     "VIRPUR": {"VIRPRM": W, "VIRHIS": G, "VIRHISJ": W, "VIRHISN": W, "VIRHISA": W},
 }
@@ -73,7 +74,8 @@ def poste(etat, tmp_path):
     lieux = {W: tmp_path / "jour", G: etat / generation_courante(etat)}
 
     def chemin(programme: str, dd: str) -> Path:
-        return lieux[FICHIERS[programme][dd]] / f"{dd}.dat"
+        nom = "VIRATT" if dd == "VIRATTV" else dd  # VIRATTV : l'entrepôt de la veille
+        return lieux[FICHIERS[programme][dd]] / f"{nom}.dat"
 
     def lancer_programme(programme: str, taille_maxi: int | None = None):
         env = dict(os.environ, COB_LIBRARY_PATH=str(BUILD))
@@ -106,6 +108,7 @@ def test_poste_sain(poste, programme):
     ("VIRCTL", "VIRPRM"), ("VIRCTL", "VIRCAL"), ("VIRCTL", "VIRMSG"), ("VIRCTL", "VIRHIS"),
     ("VIRCTL", "VIRRCU"),
     ("VIRCTL", "VIRTRN"), ("VIRIMP", "VIRPRM"), ("VIRIMP", "VIRCPT"), ("VIRIMP", "VIRVAL"),
+    ("VIRBCL", "VIRRCU"),
     ("VIRBCL", "VIRTRN"), ("VIRBCL", "VIREMI"), ("VIRBCL", "VIRREJC"), ("VIRBCL", "VIRREJI"),
     ("VIRBCL", "VIRCPT"), ("VIRBCL", "VIRCPTN"), ("VIRBCL", "VIRHISJ"),
     ("VIRBCL", "VIRHIS"), ("VIRBCL", "VIRHISN"),
@@ -118,6 +121,17 @@ def test_fichier_coupe_en_plein_enregistrement(poste, programme, dd):
     code, journal = lancer_programme(programme)
     assert code == 12, journal
     assert dd in journal
+
+
+@pytest.mark.regle("RG-20")
+@pytest.mark.parametrize("dd", ["VIRREJA", "VIRATTV", "VIRATT"])
+def test_debut_d_enregistrement_seul_refuse(poste, dd):
+    """Ces fichiers sont vides ce jour-là : un reste d'écriture n'est pas un vide."""
+    chemin, lancer_programme = poste
+    assert chemin("VIRBCL", dd).read_bytes() == b""
+    chemin("VIRBCL", dd).write_bytes(b"X" * 50)
+    code, journal = lancer_programme("VIRBCL")
+    assert code == 12 and dd in journal, journal
 
 
 @pytest.mark.regle("RG-20")
@@ -202,6 +216,8 @@ def test_disque_plein_sur_les_comptes(poste):
     ("VIRIMP", "VIRCPT", 36, b"ABC"),          # solde illisible
     ("VIRIMP", "VIRCPT", 34, b"?"),            # statut inconnu
     ("VIRIMP", "VIRVAL", 287, b"ABC"),         # montant illisible
+    ("VIRBCL", "VIRRCU", 73, b"ABC"),          # nombre reçu illisible
+    ("VIRBCL", "VIRRCU", 80, b"   "),          # total reçu à blanc
     ("VIRPUR", "VIRPRM", 0, b"20261399"),
     ("VIRPUR", "VIRPRM", 19, b"   "),          # durée de recherche à blanc
     ("VIRPUR", "VIRHIS", 0, b"20260231"),

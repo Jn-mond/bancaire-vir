@@ -294,10 +294,10 @@ def test_commande_ecrit_les_fichiers_et_rend_le_code_retour(tmp_path):
     assert subprocess.run(commande, env=env).returncode == 0
     assert (tmp_path / "VIRTRN.dat").stat().st_size == 4 * 2000
     assert (tmp_path / "VIRREJ.dat").stat().st_size == 0
-    assert (tmp_path / "VIRRCU.dat").stat().st_size == 80
+    assert (tmp_path / "VIRRCU.dat").stat().st_size == 100
     entree.write_bytes(b"pas du XML")
     assert subprocess.run(commande, env=env).returncode == 4
-    assert (tmp_path / "VIRREJ.dat").stat().st_size == 190
+    assert (tmp_path / "VIRREJ.dat").stat().st_size == 200
     assert (tmp_path / "VIRRCU.dat").stat().st_size == 0
     commande[5] = str(tmp_path / "absent.xml")
     assert subprocess.run(commande, env=env, capture_output=True).returncode == 12

@@ -1,5 +1,5 @@
       *----------------------------------------------------------------
-      * VIRREJ - ENREGISTREMENT DE 190 OCTETS
+      * VIRREJ - ENREGISTREMENT DE 200 OCTETS
       * GENERE PAR python -m virsepa.enregistrements : NE PAS MODIFIER
       * POSITIONS : DOSSIER DE SPECIFICATIONS, SECTION 7
       *----------------------------------------------------------------
@@ -26,4 +26,10 @@
            05 REJ-ORIGINE          PIC X(1).
       *    146-179 COMPTE DEBITE (REJETS T DU MOTEUR)
            05 REJ-DBTR-IBAN        PIC X(34).
-           05 FILLER               PIC X(11).
+      *    180-183 ESPACES DE DEBUT ET DE FIN, DDFF
+           05 REJ-MSG-ID-BORDS     PIC X(4).
+      *    184-187 ESPACES DE DEBUT ET DE FIN, DDFF
+           05 REJ-PMTINF-ID-BORDS  PIC X(4).
+      *    188-191 ESPACES DE DEBUT ET DE FIN, DDFF
+           05 REJ-E2E-ID-BORDS     PIC X(4).
+           05 FILLER               PIC X(9).

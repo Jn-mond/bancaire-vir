@@ -109,15 +109,19 @@ Les fichiers de chaque journée restent dans `build/demo/<date>/`, ses messages 
 | Step | Programme | Rôle |
 | --- | --- | --- |
 | STEP010 | VIRADPIN (Python) | pain.001.001.09 → VIRTRN ; RG-01, RG-03, RG-22 |
-| STEP020 | tri DFSORT émulé | Remise du jour + virements entreposés arrivés à échéance |
+| STEP020 | tri DFSORT émulé | Virements entreposés, puis remise du jour : les plus anciens passent d'abord (ADR 0012) |
 | STEP030 | VIRCTL | Contrôles RG-02 à RG-17 ; vers l'imputation du jour ou l'entrepôt |
 | STEP040 | VIRIMP | Compte tenu, statut, provision ; débit et historique |
 | STEP045 | VIRPUR | Purge de l'historique : 30 jours gardés pour RG-14, le reste archivé dans `VIRHISA` (ADR 0011) |
-| STEP050 | VIRBCL | Bouclage des virements, des comptes, de l'historique et de la purge (RC 16 si faux) |
+| STEP050 | VIRBCL | Bouclage de la remise reçue, des virements, des comptes, de l'historique et de la purge (RC 16 si faux) |
 | STEP060 | — | Nouvelle génération des fichiers permanents, seulement si tout est juste |
 | STEP070 | VIRADPAC (Python) | pacs.008.001.08 des virements émis (RG-18) ; pain.002.001.10 par remise rejetée (RG-19) |
 
 Codes retour : 0 normal, 4 rejets présents ou virement réglé en retard, 12 erreur technique, 16 bouclage faux. Tout autre code (programme planté) est traité comme 12 (ADR 0008). Après un incident avant STEP060, on relance le job entier : rien n'est imputé deux fois (ADR 0005). Une date de traitement antérieure au dernier passage est refusée (code 12). Après un incident dans STEP070, on relance cette étape seule : elle relit la génération du jour et redonne les mêmes messages (ADR 0007).
+
+## Mise à jour depuis la version 0.5.0
+
+Terminer la chaîne en cours, STEP070 compris, puis installer la nouvelle version. Il n'y a rien à convertir (ADR 0012).
 
 ## Mise à jour depuis une version 0.4.x
 

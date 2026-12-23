@@ -3,7 +3,7 @@
 Les étapes reprennent celles du JCL de référence (jcl/VIRJ0100.jcl) :
 
   STEP010  VIRADPIN  remise pain.001 -> VIRTRN du jour (Python)
-  STEP020  concaténation : VIRTRN du jour + entrepôt de la veille
+  STEP020  concaténation : entrepôt de la veille, puis VIRTRN du jour
   STEP030  VIRCTL    contrôles, dates, entreposage (COBOL)
   STEP040  VIRIMP    imputation sur le fichier des comptes (COBOL)
   STEP045  VIRPUR    purge de l'historique : gardé ou archivé (COBOL)
@@ -183,6 +183,15 @@ def executer(dossier: Path, jour: date, remise: bytes | None, travail: Path, xsd
     return cr
 
 
+def sorties_d_entrepot(entrepot: bytes) -> bytes:
+    """Les virements entreposés repassent les contrôles avec l'origine E, comme
+    le ferait sur z/OS un DFSORT COPY avec OUTREC OVERLAY=(596:C'E')."""
+    relus = bytearray(entrepot)
+    for debut in range(0, len(relus), e.longueur(e.VIRTRN)):
+        relus[debut + POS_ORIGINE] = ord("E")
+    return bytes(relus)
+
+
 def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, xsd: Path,
               arret_avant: str | None, fin_adresses_non_structurees: date | None) -> None:
     travail = cr.travail
@@ -233,15 +242,11 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
         t["VIRRCU"].write_bytes(conversion.enregistrement_recue())
         cr.etapes["STEP010"] = conversion.code_retour
 
-    # STEP020 : concaténation remise du jour + entrepôt, et paramètres du jour.
+    # STEP020 : entrepôt puis remise du jour, et paramètres du jour. Les virements
+    # entreposés, acceptés plus tôt, passent les premiers devant la provision (RG-15).
     if continuer("STEP020"):
-        # Les virements entreposés repassent les contrôles avec l'origine E,
-        # comme le ferait sur z/OS un DFSORT COPY avec OUTREC OVERLAY=(596:C'E').
-        entrepot = bytearray((courant / "VIRATT.dat").read_bytes())
-        taille = e.longueur(e.VIRTRN)
-        for debut in range(0, len(entrepot), taille):
-            entrepot[debut + POS_ORIGINE] = ord("E")
-        t["VIRTRN"].write_bytes(t["VIRTRNR"].read_bytes() + bytes(entrepot))
+        t["VIRTRN"].write_bytes(sorties_d_entrepot((courant / "VIRATT.dat").read_bytes())
+                                + t["VIRTRNR"].read_bytes())
         prm = dict(parametres)
         if fin_adresses_non_structurees:
             prm["PRM-FIN-ADR-NS"] = int(fin_adresses_non_structurees.strftime("%Y%m%d"))
@@ -268,6 +273,7 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
 
     if continuer("STEP050"):
         cr.etapes["STEP050"] = _lancer("VIRBCL", {
+            "VIRRCU": t["VIRRCU"], "VIRREJA": t["VIRREJA"], "VIRATTV": courant / "VIRATT.dat",
             "VIRTRN": t["VIRTRN"], "VIREMI": t["VIREMI"], "VIRATT": t["VIRATT"],
             "VIRREJC": t["VIRREJC"], "VIRREJI": t["VIRREJI"], "VIRHISJ": t["VIRHISJ"],
             "VIRHIS": courant / "VIRHIS.dat", "VIRHISN": t["VIRHISN"], "VIRHISA": t["VIRHISA"],

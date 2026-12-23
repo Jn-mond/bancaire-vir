@@ -53,7 +53,7 @@
                   RECORD CONTAINS 2000 CHARACTERS.
        01  EMI-ENR                  PIC X(2000).
        FD  F-REJ  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
-                  RECORD CONTAINS 190 CHARACTERS.
+                  RECORD CONTAINS 200 CHARACTERS.
            COPY VIRREJ.
        WORKING-STORAGE SECTION.
        01  FS-PRM                   PIC X(2).
@@ -257,6 +257,9 @@
               MOVE 1             TO REJ-NB-TX
               MOVE TRN-ORIGINE   TO REJ-ORIGINE
               MOVE TRN-DBTR-IBAN TO REJ-DBTR-IBAN
+              MOVE TRN-MSG-ID-BORDS    TO REJ-MSG-ID-BORDS
+              MOVE TRN-PMTINF-ID-BORDS TO REJ-PMTINF-ID-BORDS
+              MOVE TRN-E2E-ID-BORDS    TO REJ-E2E-ID-BORDS
               WRITE VIRREJ-ENR
               MOVE 'VIRREJI' TO W-FICHIER
               MOVE FS-REJ TO W-STATUT
