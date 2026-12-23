@@ -3,6 +3,7 @@
 - Date d'exécution : 21/12/2026
 - Environnement de construction : conteneur Docker `bancaire-vir` (Debian bookworm, GnuCOBOL 3.1.2, Python 3.13) sur le poste de Breda, sources montées dans le conteneur
 - Statut du lot : **terminé**. Règles livrées : RG-18, RG-19, et RG-22, nouvelle règle (ADR 0007). Le référentiel compte 22 règles, toutes livrées.
+- Livraison : version [0.4.0](https://github.com/Jn-mond/bancaire-vir/releases/tag/v0.4.0), recettée le 21/12/2026 et promue en production le 23/12/2026 après approbation, image `sha256:6ec761453f1ba2fba8d7ca27f44dc2e54c860364b61e4e4502f19f5686811505`.
 
 ## Composants livrés
 
@@ -51,6 +52,6 @@
 ## Points non vérifiés
 
 - Le STEP070 du JCL VIRJ0100 n'a été exécuté sur aucun z/OS (même réserve que pour le lot 3).
-- Lot 4 vérifié dans le conteneur Docker ci-dessus, après remise à jour sur `main` (processus de livraison, #1). Passage par l'intégration continue GitHub Actions et livraison en version 0.4.0 à faire par la pull request du lot.
+- Lot 4 vérifié dans le conteneur Docker ci-dessus, après remise à jour sur `main` (processus de livraison, #1). Le passage par l'intégration continue GitHub Actions et la livraison en version 0.4.0, notés ici comme restant à faire, ont été réalisés depuis (voir en tête).
 - Le dossier de spécifications du lot 0 n'était pas disponible : RG-18 et RG-19 ont été précisées dans l'ADR 0007 d'après leur libellé et les textes de l'EPC. Il faut reporter ces précisions, et la nouvelle règle RG-22, dans le dossier (version 1.1).
 - Hors périmètre, noté pour le lot 5 : adresse complète dans le pacs.008 (VIRTRN ne garde que ville et pays), heure limite de réception, circuit interne pour les virements « on-us ».
