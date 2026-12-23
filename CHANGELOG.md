@@ -4,6 +4,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.4.2] - 2026-12-23
+
+Première version livrée avec les corrections de la 0.4.1 : l'étiquette `v0.4.1` existe, mais son image n'a jamais été publiée. Le code de la chaîne est celui de la 0.4.1. Terminer la chaîne en cours avec la 0.4.0 avant d'installer cette version.
+
+### Corrigé
+
+- Livraison : l'envoi de l'image vers GHCR échouait (`unknown blob`). Il passe par skopeo, avec cinq essais.
+
 ## [0.4.1] - 2026-12-23
 
 Version corrective : aucun incident silencieux dans la chaîne de nuit (ADR 0008). Terminer la chaîne en cours avec la 0.4.0 avant d'installer cette version.
@@ -72,7 +80,8 @@ Lot 2 : adaptateur d'entrée pain.001.001.09 (schéma EPC, nombre et total décl
 
 Lots 0 et 1 : socle, contrôles unitaires COBOL de l'IBAN, du BIC, du montant et du jeu de caractères. Version antérieure au processus de livraison : pas de release GitHub.
 
-[Non publié]: https://github.com/Jn-mond/bancaire-vir/compare/v0.4.1...HEAD
+[Non publié]: https://github.com/Jn-mond/bancaire-vir/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/Jn-mond/bancaire-vir/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/Jn-mond/bancaire-vir/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Jn-mond/bancaire-vir/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Jn-mond/bancaire-vir/compare/v0.2.0...v0.3.0
