@@ -4,6 +4,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.4.1] - 2026-12-23
+
+Version corrective : aucun incident silencieux dans la chaîne de nuit (ADR 0008). Terminer la chaîne en cours avec la 0.4.0 avant d'installer cette version.
+
 ### Ajouté
 
 - Normes de codage COBOL et JCL (`docs/NORMES_CODAGE.md`) : noms, maintenabilité, robustesse, portabilité z/OS, modernisation, et écarts relevés dans le code existant.
@@ -68,7 +72,8 @@ Lot 2 : adaptateur d'entrée pain.001.001.09 (schéma EPC, nombre et total décl
 
 Lots 0 et 1 : socle, contrôles unitaires COBOL de l'IBAN, du BIC, du montant et du jeu de caractères. Version antérieure au processus de livraison : pas de release GitHub.
 
-[Non publié]: https://github.com/Jn-mond/bancaire-vir/compare/v0.4.0...HEAD
+[Non publié]: https://github.com/Jn-mond/bancaire-vir/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/Jn-mond/bancaire-vir/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Jn-mond/bancaire-vir/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Jn-mond/bancaire-vir/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Jn-mond/bancaire-vir/compare/v0.1.0...v0.2.0
