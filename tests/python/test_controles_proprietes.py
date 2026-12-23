@@ -1,4 +1,4 @@
-"""RG-06, RG-10, RG-12 : tests de propriétés des modules SPVIRMNT, SPVIRBIC, SPVIRCAR.
+"""RG-06, RG-10, RG-12, RG-16 : tests de propriétés de SPVIRMNT, SPVIRBIC, SPVIRCAR, SPVIRDAT.
 
 Chaque propriété compare le module COBOL à une référence Python écrite
 directement à partir du texte officiel (expression régulière ou borne),
@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import re
 import string
+from datetime import datetime
 
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from pilote import controler_bic, controler_montant, controler_texte
+from pilote import controler_bic, controler_date, controler_montant, controler_texte
 
 # EPC132-08 C2PSP IG 2025, section 1.4 : jeu de caractères latin.
 JEU_EPC = string.ascii_letters + string.digits + "/-?:().,'+ "
@@ -83,3 +84,20 @@ def test_tout_montant_de_0_01_au_maximum_est_accepte_et_zero_refuse(centimes):
             assert (resultat.rc, resultat.code_iso) == (31, "AM01")
         else:
             assert resultat.valide, c
+
+
+def date_reelle(texte: str) -> bool:
+    try:
+        return datetime.strptime(texte, "%Y%m%d").year > 1600
+    except ValueError:
+        return False
+
+
+@pytest.mark.regle("RG-16")
+def test_date_conforme_au_calendrier():
+    """Tous les jours possibles et impossibles de chaque sorte d'année :
+    ordinaire, bissextile, séculaire ordinaire, séculaire bissextile, bornes."""
+    dates = [f"{a:04d}{m:02d}{j:02d}" for a in (0, 1600, 1601, 1900, 2000, 2024, 2026, 2100, 2400, 9999)
+             for m in range(14) for j in range(33)]
+    for texte, resultat in zip(dates, controler_date(dates), strict=True):
+        assert resultat.valide == date_reelle(texte), texte

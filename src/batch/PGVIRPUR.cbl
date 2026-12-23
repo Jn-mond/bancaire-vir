@@ -61,6 +61,7 @@
            88 W-STATUT-OK           VALUE '00'.
            88 W-STATUT-FIN          VALUE '10'.
        COPY CPVIRHIS.
+       COPY CPVIRDAT.
        01  W-DATE-LUE               PIC 9(8).
        01  W-JOUR                   PIC S9(9) COMP.
        01  W-JOUR-TRT               PIC S9(9) COMP.
@@ -114,8 +115,10 @@
       *    DATE AAAAMMJJ DE W-DATE-LUE EN NUMERO DE JOUR DANS W-JOUR.
       *    UNE DATE IMPOSSIBLE REND 12 : ELLE FAUSSERAIT LA PURGE.
        1200-CONVERTIR-DATE.
-           COMPUTE W-JOUR = FUNCTION INTEGER-OF-DATE (W-DATE-LUE)
-           IF W-JOUR NOT > 0
+           MOVE W-DATE-LUE TO VDT-DATE
+           CALL 'SPVIRDAT' USING VDT-PARMS
+           MOVE VDT-JOUR TO W-JOUR
+           IF NOT VDT-OK
               PERFORM 9300-DONNEE-INVALIDE
            END-IF.
 

@@ -29,7 +29,7 @@ La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remi
 src/batch/        programmes de la chaîne : PGVIRCTL (contrôle), PGVIRIMP (imputation),
                   PGVIRPUR (purge de l'historique), PGVIRBCL (bouclage)
 src/cobol/        sous-programmes de contrôle : SPVIRIBA (IBAN), SPVIRBIC (BIC),
-                  SPVIRMNT (montant), SPVIRCAR (jeu de caractères)
+                  SPVIRMNT (montant), SPVIRCAR (jeu de caractères), SPVIRDAT (date)
 src/copy/         copybooks : paramètres d'appel, table IBAN (CPVIRIBT),
                   enregistrements (CPVIRTRN, CPVIRREJ, CPVIRCPT, CPVIRHIS, CPVIRMSG,
                   CPVIRRCU, CPVIRCAL, CPVIRPRM), tous générés

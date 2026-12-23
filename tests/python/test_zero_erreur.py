@@ -212,6 +212,9 @@ def test_disque_plein_sur_les_comptes(poste):
     ("PGVIRCTL", "VIRRCU", 35, b" " * 34),       # émetteur à blanc
     ("PGVIRCTL", "VIRHIS", 0, b"20260231"),
     ("PGVIRCTL", "VIRTRN", 595, b"?"),           # origine inconnue : RG-14 serait sautée
+    ("PGVIRCTL", "VIRTRN", 88, b"20261399"),     # date demandée impossible, après le jour traité
+    ("PGVIRCTL", "VIRTRN", 88, b"20260231"),     # date demandée impossible, avant le jour traité
+    ("PGVIRCTL", "VIRTRN", 88, b"        "),
     ("PGVIRIMP", "VIRPRM", 0, b"        "),
     ("PGVIRIMP", "VIRCPT", 36, b"ABC"),          # solde illisible
     ("PGVIRIMP", "VIRCPT", 34, b"?"),            # statut inconnu
@@ -231,6 +234,7 @@ def test_donnee_corrompue_arrete_le_programme(poste, programme, dd, position, oc
     fichier.write_bytes(contenu)
     code, journal = lancer_programme(programme)
     assert code == 12, journal
+    assert f"{programme} - " in journal and dd in journal, journal
 
 
 # --- Bouclage étendu aux comptes et à l'historique (RG-20) -----------------------
@@ -566,7 +570,7 @@ def test_longueur_declaree_dans_chaque_fd(programme):
         assert int(declaree) == reelle, nom
 
 
-@pytest.mark.parametrize("module", ["SPVIRBIC", "SPVIRCAR", "SPVIRIBA", "SPVIRMNT"])
+@pytest.mark.parametrize("module", ["SPVIRBIC", "SPVIRCAR", "SPVIRDAT", "SPVIRIBA", "SPVIRMNT"])
 def test_codes_retour_nommes_dans_les_sous_programmes(module):
     """Norme 2.1 et section 1 : un code retour se pose par son niveau 88, déclaré
     dans le copybook d'interface, et le préfixe LS- est interdit."""
@@ -574,6 +578,15 @@ def test_codes_retour_nommes_dans_les_sous_programmes(module):
     code = "\n".join(ligne for ligne in source.splitlines() if ligne[6:7] != "*")
     assert re.findall(r"\b\w+-RC\b", code) == []
     assert re.findall(r"\bLS-\w+", code) == []
+
+
+def test_constructions_au_comportement_variable():
+    """ADR 0002. INTEGER-OF-DATE exige une date réelle : GnuCOBOL rend 0, Visual COBOL
+    arrête le programme. ACCEPT enchaîne les lignes sur z/OS jusqu'à remplir la zone."""
+    code = {f.stem: "\n".join(ligne for ligne in f.read_text(encoding="utf-8").splitlines() if ligne[6:7] != "*")
+            for dossier in ("src/batch", "src/cobol", "tests/cobol") for f in (RACINE / dossier).glob("*.cbl")}
+    assert [nom for nom, source in code.items() if "INTEGER-OF-DATE" in source] == ["SPVIRDAT"]
+    assert [nom for nom, source in code.items() if re.search(r"\bACCEPT\b", source)] == []
 
 
 @pytest.mark.regle("RG-21")

@@ -2,23 +2,35 @@
        PROGRAM-ID. PGVIRPIL.
       *----------------------------------------------------------------*
       * BANCAIRE-VIR - PILOTE DE TEST DES MODULES DE CONTROLE
-      * LIT SUR L'ENTREE STANDARD (SYSIN) UNE DEMANDE PAR LIGNE,
-      * JUSQU'A LA LIGNE '*FIN*' :
+      * LIT LE FICHIER DU DD VIRDEM, UNE DEMANDE PAR ENREGISTREMENT DE
+      * 200 OCTETS :
       *   IBAN;<IBAN>                    -> SPVIRIBA (RG-07, RG-08)
       *   BIC ;<BIC>                     -> SPVIRBIC  (RG-10)
       *   MNT ;<MONTANT 9(9)V99><INDIC>  -> SPVIRMNT  (RG-06)
       *   CARL;<TEXTE LIBRE>             -> SPVIRCAR  (RG-12)
       *   CARI;<IDENTIFIANT>             -> SPVIRCAR  (RG-12)
+      *   DATE;<AAAAMMJJ>                -> SPVIRDAT  (RG-16)
       * ECRIT POUR CHAQUE DEMANDE : FONCTION;RC;CODE-ISO;POSITION
       * UTILISE PAR LES TESTS DE PROPRIETES ET LES SCENARIOS GHERKIN.
       *----------------------------------------------------------------*
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT F-DEM ASSIGN TO VIRDEM
+                  ORGANIZATION IS SEQUENTIAL
+                  FILE STATUS IS FS-DEM.
        DATA DIVISION.
-       WORKING-STORAGE SECTION.
+       FILE SECTION.
+       FD  F-DEM RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
+                 RECORD CONTAINS 200 CHARACTERS.
        01  PI-LIGNE.
            05 PI-FONCTION           PIC X(4).
            05 FILLER                PIC X(1).
            05 PI-DONNEE             PIC X(195).
-       01  PI-FIN                   PIC X(5) VALUE '*FIN*'.
+       WORKING-STORAGE SECTION.
+       01  FS-DEM                   PIC X(2).
+           88 PI-LU                 VALUE '00'.
+           88 PI-FIN                VALUE '10'.
        01  PI-RC                    PIC 9(2).
        01  PI-ISO                   PIC X(4).
        01  PI-POSITION              PIC 9(3).
@@ -26,13 +38,25 @@
        COPY CPVIRBIC.
        COPY CPVIRMNT.
        COPY CPVIRCAR.
+       COPY CPVIRDAT.
        PROCEDURE DIVISION.
        0000-PRINCIPAL.
-           ACCEPT PI-LIGNE
-           PERFORM UNTIL PI-LIGNE (1:5) = PI-FIN
+           OPEN INPUT F-DEM
+           IF NOT PI-LU
+              DISPLAY 'PGVIRPIL - OUVERTURE VIRDEM, STATUT ' FS-DEM
+              MOVE 12 TO RETURN-CODE
+              GOBACK
+           END-IF
+           READ F-DEM
+           PERFORM UNTIL NOT PI-LU
               PERFORM 1000-TRAITER-DEMANDE
-              ACCEPT PI-LIGNE
+              READ F-DEM
            END-PERFORM
+           IF NOT PI-FIN
+              DISPLAY 'PGVIRPIL - LECTURE VIRDEM, STATUT ' FS-DEM
+              MOVE 12 TO RETURN-CODE
+           END-IF
+           CLOSE F-DEM
            GOBACK.
 
        1000-TRAITER-DEMANDE.
@@ -62,6 +86,11 @@
                  MOVE VCR-RC       TO PI-RC
                  MOVE VCR-CODE-ISO TO PI-ISO
                  MOVE VCR-POSITION TO PI-POSITION
+              WHEN 'DATE'
+                 MOVE PI-DONNEE (1:8) TO VDT-DATE
+                 CALL 'SPVIRDAT' USING VDT-PARMS
+                 MOVE VDT-RC       TO PI-RC
+                 MOVE SPACES       TO PI-ISO
               WHEN OTHER
                  MOVE 99     TO PI-RC
                  MOVE '????' TO PI-ISO

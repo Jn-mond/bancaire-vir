@@ -63,9 +63,11 @@ Chaque règle porte son origine :
 | Production sur z/OS | `OPT(2)`, `ARCH` et `TUNE` au niveau de la machine, `NOSSRANGE`, `NONUMCHECK` | IBM (guide de performance) |
 
 - Aucune hypothèse sur le jeu de caractères : pas de plage `'A' THRU 'Z'`, dont les lettres ne se suivent pas en EBCDIC (ADR 0002).
+- `FUNCTION INTEGER-OF-DATE` seulement dans `SPVIRDAT`, qui contrôle la date avant : sur une date impossible, l'effet dépend du compilateur (ADR 0002). `test_zero_erreur.py` le contrôle.
+- Pas de `ACCEPT` pour lire des données : sur z/OS, il enchaîne les enregistrements jusqu'à remplir la zone. Lire un fichier, dont la fin se contrôle (règle 3.2).
 - N'employer une nouveauté d'Enterprise COBOL que si GnuCOBOL la compile, ou l'isoler et le consigner dans un ADR : sinon elle échappe à la CI.
 
-Les options z/OS sont une cible : le projet n'a encore été compilé sur aucun z/OS.
+Les options z/OS sont une cible : le projet n'a encore été compilé sur aucun z/OS. Il a été compilé et comparé avec Visual COBOL le 23/12/2026 (ADR 0002).
 
 ## 5. Modernisation
 
@@ -97,6 +99,7 @@ Noms proches à ne pas confondre : `CPVIRCAL` est la copie du calendrier, `CPVIR
 - IBM, *Enterprise COBOL for z/OS 6.5 Customization Guide* : option `BLOCK0`. <https://www.ibm.com/docs/en/SS6SG3_6.5/pdf/cg.pdf>
 - IBM, *Enterprise COBOL for z/OS 6.5 Performance Tuning Guide* : options de production. <https://www.ibm.com/docs/en/SS6SG3_6.5/pdf/perfguide.pdf>
 - IBM, *Enterprise COBOL for z/OS 6.5 Migration Guide* : `NUMCHECK`, `INITCHECK`. <https://www.ibm.com/docs/en/SS6SG3_6.5/pdf/mg.pdf>
+- IBM, *Enterprise COBOL for z/OS 6.4 Language Reference* : `INTEGER-OF-DATE` et `ACCEPT`. <https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=functions-integer-date>, <https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=statement-data-transfer>
 - IBM, *z/OS data set naming rules*. <https://www.ibm.com/docs/en/engineering-lifecycle-management-suite/workflow-management/7.1.0?topic=definitions-zos-data-set-naming-rules>
 - IBM, *IBM Z DevOps Guide*. <https://ibm.github.io/z-devops-acceleration-program/pdf/z-devops-guide.pdf>
 

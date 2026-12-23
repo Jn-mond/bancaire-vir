@@ -13,11 +13,15 @@ Installer le JCL et les programmes ensemble : les programmes ont changé de nom.
 
 ### Corrigé
 
+- Une date impossible dans un fichier de la chaîne rend 12 avec tout compilateur. Avec Visual COBOL, elle arrêtait brutalement PGVIRCTL ou PGVIRPUR. Le nouveau sous-programme `SPVIRDAT` contrôle les dates.
+- RG-16 : une date demandée impossible et antérieure au jour de traitement était prise pour une date passée. Elle arrête la chaîne (code 12). Le schéma l'exclut à la réception : seul un fichier abîmé ensuite pouvait la porter.
+- Le pilote de test `PGVIRPIL` lit un fichier au lieu de l'entrée standard, dont la lecture diffère sur z/OS.
 - L'intégration continue compare toutes les copies générées à leur définition. `VIRRCU` était oublié.
 - Un commentaire COBOL dépassait la colonne 72. Un test contrôle désormais la longueur des lignes COBOL et JCL.
 
 ### Documentation
 
+- Première vérification avec Visual COBOL, en ASCII et en EBCDIC : méthode, résultats et écarts dans l'ADR 0002.
 - Dossier de spécifications 2.0 dans le dépôt (`docs/SPECIFICATION.md`), à jour de la version 0.5.1. Un test compare ses tableaux au code : règles, codes de rejet, formats, étapes, capacités.
 
 ## [0.5.1] - 2026-12-23
