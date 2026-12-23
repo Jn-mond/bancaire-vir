@@ -54,6 +54,9 @@
 //VIRREJA  DD DSN=&&VIRREJA,DISP=(NEW,PASS),
 //            SPACE=(TRK,(5,5),RLSE),
 //            DCB=(RECFM=FB,LRECL=190,BLKSIZE=0)
+//VIRRCU   DD DSN=&&VIRRCU,DISP=(NEW,PASS),
+//            SPACE=(TRK,(1,1),RLSE),
+//            DCB=(RECFM=FB,LRECL=80,BLKSIZE=0)
 //SYSOUT   DD SYSOUT=*
 //*
 //*--------------------------------------------------------------------
@@ -81,6 +84,7 @@
 //VIRPRM   DD DISP=SHR,DSN=&HLQ..VIRPRM
 //VIRCAL   DD DISP=SHR,DSN=&HLQ..VIRCAL
 //VIRMSG   DD DISP=SHR,DSN=&HLQ..VIRMSG(0)
+//VIRRCU   DD DSN=&&VIRRCU,DISP=(OLD,DELETE)
 //VIRHIS   DD DISP=SHR,DSN=&HLQ..VIRHIS(0)
 //VIRTRN   DD DSN=&&VIRTRNR,DISP=(OLD,PASS)
 //         DD DSN=&&VIRATTE,DISP=(OLD,PASS)

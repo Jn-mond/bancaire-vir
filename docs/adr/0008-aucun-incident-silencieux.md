@@ -45,7 +45,7 @@ VIRREJ change de longueur. Il ne sert qu'à STEP070 de la même génération : t
 - Une remise qui débite plusieurs comptes d'un même client donne, pour ses virements entreposés, un pain.002 par compte et non un seul : la banque n'a pas encore de référentiel client pour les réunir.
 - Un virement entreposé rejeté le jour même où le client en renvoie un identique bloque aussi le second (AM05, RG-14) : le client peut le renvoyer le lendemain. Le choix évite tout double paiement.
 - La chaîne n'interdit pas de passer une date antérieure au dernier passage.
-- Une remise rejetée en entier avant VIRCTL n'enregistre pas son `MsgId` (ADR 0007, décision 5).
+- Une remise rejetée en entier avant VIRCTL n'enregistre pas son `MsgId` (ADR 0007, décision 5). Limite levée par l'ADR 0010, sauf pour un fichier hors schéma.
 - Aucune erreur matérielle de lecture n'a été simulée ; les tests coupent les fichiers et limitent la taille d'écriture.
 - Rien n'a été exécuté sur z/OS : le JCL reste une référence.
 - Des tests réussis réduisent le risque, ils ne prouvent pas l'absence de toute erreur.

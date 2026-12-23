@@ -31,8 +31,8 @@ src/batch/        programmes de la chaîne : VIRCTL (contrôle), VIRIMP (imputat
 src/cobol/        sous-programmes de contrôle : VIRIBAN (IBAN), VIRBIC (BIC),
                   VIRMNT (montant), VIRCAR (jeu de caractères)
 src/copy/         copybooks : paramètres d'appel (suffixe L), table IBAN (VIRIBTB),
-                  enregistrements (VIRTRN, VIRREJ, VIRCPT, VIRHIS, VIRMSG, VIRCAL,
-                  VIRPRM), tous générés
+                  enregistrements (VIRTRN, VIRREJ, VIRCPT, VIRHIS, VIRMSG, VIRRCU,
+                  VIRCAL, VIRPRM), tous générés
 src/python/       paquet virsepa : adaptateurs ISO 20022 d'entrée (remise) et de
                   sortie (sorties), annuaire des banques, orchestration de la
                   chaîne, calendrier T2, générateur de remises, reprise de

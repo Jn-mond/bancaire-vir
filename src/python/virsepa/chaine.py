@@ -187,7 +187,7 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
     travail = cr.travail
     courant = dossier / generation_courante(dossier)
     t = {nom: travail / f"{nom}.dat" for nom in (
-        "VIRTRNR", "VIRREJA", "VIRTRN", "VIRPRM", "VIRVAL", "VIRATT", "VIRREJC", "VIRMSGN",
+        "VIRTRNR", "VIRREJA", "VIRRCU", "VIRTRN", "VIRPRM", "VIRVAL", "VIRATT", "VIRREJC", "VIRMSGN",
         "VIRCPTN", "VIRHISJ", "VIREMI", "VIRREJI")}
 
     def continuer(etape: str) -> bool:
@@ -211,6 +211,7 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
     if remise is None:
         t["VIRTRNR"].write_bytes(b"")
         t["VIRREJA"].write_bytes(b"")
+        t["VIRRCU"].write_bytes(b"")
         cr.etapes["STEP010"] = 0
     else:
         (travail / "remise.xml").write_bytes(remise)
@@ -218,6 +219,7 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
         t["VIRTRNR"].write_bytes(b"".join(
             e.ecrire(e.VIRTRN, tr) for tr in conversion.transactions))
         t["VIRREJA"].write_bytes(b"".join(r.enregistrement() for r in conversion.rejets))
+        t["VIRRCU"].write_bytes(conversion.enregistrement_recue())
         cr.etapes["STEP010"] = conversion.code_retour
 
     # STEP020 : concaténation remise du jour + entrepôt, et paramètres du jour.
@@ -239,7 +241,8 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
     if continuer("STEP030"):
         cr.etapes["STEP030"] = _lancer("VIRCTL", {
             "VIRPRM": t["VIRPRM"], "VIRCAL": courant / "VIRCAL.dat", "VIRMSG": courant / "VIRMSG.dat",
-            "VIRHIS": courant / "VIRHIS.dat", "VIRTRN": t["VIRTRN"], "VIRVAL": t["VIRVAL"],
+            "VIRRCU": t["VIRRCU"], "VIRHIS": courant / "VIRHIS.dat", "VIRTRN": t["VIRTRN"],
+            "VIRVAL": t["VIRVAL"],
             "VIRATT": t["VIRATT"], "VIRREJC": t["VIRREJC"], "VIRMSGN": t["VIRMSGN"]}, cr)
 
     if continuer("STEP040"):

@@ -42,7 +42,7 @@ def test_virtrn_fait_2000_octets_aux_positions_du_dossier():
 def test_longueurs_des_autres_fichiers_conformes_au_dossier():
     longueurs = {nom: e.longueur(d) for nom, d in e.DISPOSITIONS.items()}
     assert longueurs == {"VIRTRN": 2000, "VIRREJ": 190, "VIRCPT": 150, "VIRHIS": 200,
-                         "VIRMSG": 80, "VIRCAL": 10, "VIRPRM": 80}
+                         "VIRMSG": 80, "VIRRCU": 80, "VIRCAL": 10, "VIRPRM": 80}
 
 
 def test_zone_signee_en_tete_separee():

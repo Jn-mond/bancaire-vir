@@ -6,6 +6,8 @@
       * ENTREES : VIRPRM  PARAMETRES DU JOUR
       *           VIRCAL  CALENDRIER DES JOURS OUVRABLES T2
       *           VIRMSG  REMISES DEJA RECUES (RG-02)
+      *           VIRRCU  REMISE DU JOUR, MEME REJETEE PAR L'ADAPTATEUR
+      *                   (0 OU 1 ENREGISTREMENT, RG-02)
       *           VIRHIS  HISTORIQUE DES VIREMENTS IMPUTES (RG-14)
       *           VIRTRN  VIREMENTS DU JOUR + SORTIES D'ENTREPOT, LU
       *                   DEUX FOIS (DOUBLONS DE L'ENTREPOT, RG-14)
@@ -29,6 +31,8 @@
                   FILE STATUS IS FS-CAL.
            SELECT F-MSG  ASSIGN TO VIRMSG  ORGANIZATION IS SEQUENTIAL
                   FILE STATUS IS FS-MSG.
+           SELECT F-RCU  ASSIGN TO VIRRCU  ORGANIZATION IS SEQUENTIAL
+                  FILE STATUS IS FS-RCU.
            SELECT F-HIS  ASSIGN TO VIRHIS  ORGANIZATION IS SEQUENTIAL
                   FILE STATUS IS FS-HIS.
            SELECT F-TRN  ASSIGN TO VIRTRN  ORGANIZATION IS SEQUENTIAL
@@ -52,6 +56,9 @@
        FD  F-MSG  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 80 CHARACTERS.
            COPY VIRMSG.
+       FD  F-RCU  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
+                  RECORD CONTAINS 80 CHARACTERS.
+           COPY VIRRCU.
        FD  F-HIS  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 200 CHARACTERS.
            COPY VIRHIS.
@@ -74,6 +81,7 @@
        01  FS-PRM                   PIC X(2).
        01  FS-CAL                   PIC X(2).
        01  FS-MSG                   PIC X(2).
+       01  FS-RCU                   PIC X(2).
        01  FS-HIS                   PIC X(2).
        01  FS-TRN                   PIC X(2).
        01  FS-VAL                   PIC X(2).
@@ -122,8 +130,11 @@
               10 W-DBL-CDTR-IBAN    PIC X(34).
        01  W-TROUVE                 PIC X(1).
            88 W-EST-TROUVE          VALUE 'O'.
-      *    REMISE EN COURS (RUPTURE SUR MSGID, RG-02)
-       01  W-MSG-COURANT            PIC X(35) VALUE HIGH-VALUES.
+      *    REMISE DU JOUR (RG-02)
+       01  W-RCU-PRESENCE           PIC X(1) VALUE 'N'.
+           88 W-RCU-PRESENTE        VALUE 'O'.
+       01  W-RCU-MSG-ID             PIC X(35) VALUE SPACES.
+       01  W-RCU-EMETTEUR           PIC X(34) VALUE SPACES.
        01  W-GRP-DOUBLON            PIC X(1) VALUE 'N'.
            88 W-GRP-EN-DOUBLE       VALUE 'O'.
        01  W-GRP-NB                 PIC 9(7) VALUE 0.
@@ -151,13 +162,13 @@
       * INITIALISATION : PARAMETRES, CALENDRIER, REMISES, HISTORIQUE
       *----------------------------------------------------------------*
        1000-INITIALISER.
-           OPEN INPUT  F-PRM F-CAL F-MSG F-HIS F-TRN
+           OPEN INPUT  F-PRM F-CAL F-MSG F-RCU F-HIS F-TRN
                 OUTPUT F-VAL F-ATT F-REJ F-MSGN
            IF FS-PRM NOT = '00' OR FS-CAL NOT = '00'
               OR FS-MSG NOT = '00' OR FS-HIS NOT = '00'
               OR FS-TRN NOT = '00' OR FS-VAL NOT = '00'
               OR FS-ATT NOT = '00' OR FS-REJ NOT = '00'
-              OR FS-MSGN NOT = '00'
+              OR FS-MSGN NOT = '00' OR FS-RCU NOT = '00'
               DISPLAY 'VIRCTL - ERREUR A L''OUVERTURE DES FICHIERS'
               MOVE 12 TO W-RC
            ELSE
@@ -170,6 +181,7 @@
                  PERFORM 1050-LIRE-PARAMETRES
                  PERFORM 1100-CHARGER-CALENDRIER
                  PERFORM 1200-CHARGER-REMISES
+                 PERFORM 1250-LIRE-REMISE-DU-JOUR
                  PERFORM 1300-CHARGER-HISTORIQUE
                  PERFORM 1400-CHARGER-ENTREPOT
               END-IF
@@ -274,6 +286,52 @@
               MOVE SPACES TO W-MSG (W-NB-MSG)
            END-IF.
 
+      *    RG-02 : LA REMISE DU JOUR EST RETENUE DES SA RECEPTION, MEME
+      *    SI L'ADAPTATEUR EN A REJETE TOUT OU PARTIE (ADR 0010).
+       1250-LIRE-REMISE-DU-JOUR.
+           MOVE 'VIRRCU' TO W-FICHIER
+           READ F-RCU
+           IF FS-RCU = '00' AND NOT W-ERREUR-TECHNIQUE
+              SET W-RCU-PRESENTE TO TRUE
+              MOVE RCU-MSG-ID   TO W-RCU-MSG-ID
+              MOVE RCU-EMETTEUR TO W-RCU-EMETTEUR
+              IF W-RCU-EMETTEUR = SPACES
+                 PERFORM 9300-DONNEE-INVALIDE
+              ELSE
+                 PERFORM 1260-RETENIR-REMISE
+              END-IF
+              READ F-RCU
+              IF FS-RCU = '00'
+                 DISPLAY 'VIRCTL - PLUS D''UNE REMISE DANS VIRRCU'
+                 SET W-ERREUR-TECHNIQUE TO TRUE
+              END-IF
+           END-IF
+           MOVE 'VIRRCU' TO W-FICHIER
+           MOVE FS-RCU TO W-STATUT
+           PERFORM 9000-VERIFIER-FIN.
+
+      *    DEJA RECUE DU MEME EMETTEUR : TOUTE LA REMISE SERA REJETEE.
+      *    SINON, ELLE EST INSCRITE A LA DATE DU JOUR.
+       1260-RETENIR-REMISE.
+           MOVE 'N' TO W-TROUVE
+           PERFORM VARYING IX-MSG FROM 1 BY 1
+                   UNTIL IX-MSG > W-NB-MSG OR W-EST-TROUVE
+              IF W-MSG-ID (IX-MSG) = W-RCU-MSG-ID
+                 AND W-MSG-EMETTEUR (IX-MSG) = W-RCU-EMETTEUR
+                 MOVE 'O' TO W-TROUVE
+              END-IF
+           END-PERFORM
+           IF W-EST-TROUVE
+              SET W-GRP-EN-DOUBLE TO TRUE
+           ELSE
+              PERFORM 1210-AJOUTER-REMISE
+              IF NOT W-ERREUR-TECHNIQUE
+                 MOVE W-RCU-MSG-ID   TO W-MSG-ID (W-NB-MSG)
+                 MOVE W-RCU-EMETTEUR TO W-MSG-EMETTEUR (W-NB-MSG)
+                 MOVE W-DATE-TRT     TO W-MSG-DATE (W-NB-MSG)
+              END-IF
+           END-IF.
+
        1300-CHARGER-HISTORIQUE.
            READ F-HIS
            PERFORM UNTIL FS-HIS NOT = '00' OR W-ERREUR-TECHNIQUE
@@ -315,7 +373,12 @@
                     MOVE 'VIRTRN' TO W-FICHIER
                     PERFORM 9300-DONNEE-INVALIDE
                  WHEN TRN-ORIGINE = 'R'
-                    CONTINUE
+                    IF NOT W-RCU-PRESENTE
+                       OR TRN-MSG-ID NOT = W-RCU-MSG-ID
+                       DISPLAY 'VIRCTL - REMISE ABSENTE DE VIRRCU '
+                               TRN-MSG-ID
+                       SET W-ERREUR-TECHNIQUE TO TRUE
+                    END-IF
                  WHEN TRN-ORIGINE = 'E'
                     PERFORM 1310-AJOUTER-DEJA-VU
                     IF NOT W-ERREUR-TECHNIQUE
@@ -354,15 +417,13 @@
            MOVE TRN-CDTR-IBAN TO W-DBL-CDTR-IBAN (W-NB-DBL).
 
       *----------------------------------------------------------------*
-      * BOUCLE PRINCIPALE, AVEC RUPTURE SUR LA REMISE (RG-02)
+      * BOUCLE PRINCIPALE. UNE REMISE DEJA RECUE EST REJETEE EN ENTIER
+      * (RG-02) : SES VIREMENTS SONT SEULEMENT COMPTES
       *----------------------------------------------------------------*
        2000-TRAITER-VIREMENTS.
            READ F-TRN
            PERFORM UNTIL FS-TRN NOT = '00' OR W-ERREUR-TECHNIQUE
               ADD 1 TO W-NB-LUS
-              IF TRN-ORIGINE = 'R' AND TRN-MSG-ID NOT = W-MSG-COURANT
-                 PERFORM 2100-CHANGER-DE-REMISE
-              END-IF
               IF TRN-ORIGINE = 'R' AND W-GRP-EN-DOUBLE
                  ADD 1 TO W-GRP-NB
                  IF TRN-AMOUNT IS NUMERIC
@@ -380,39 +441,12 @@
            MOVE 'VIRTRN' TO W-FICHIER
            MOVE FS-TRN TO W-STATUT
            PERFORM 9000-VERIFIER-FIN
-           PERFORM 2200-CLORE-REMISE.
+           PERFORM 2100-CLORE-REMISE.
 
-      *    RG-02 : UNE REMISE DEJA RECUE DU MEME EMETTEUR EST REJETEE
-      *    EN ENTIER ; SINON ELLE EST INSCRITE DANS LA LISTE.
-       2100-CHANGER-DE-REMISE.
-           PERFORM 2200-CLORE-REMISE
-           MOVE TRN-MSG-ID TO W-MSG-COURANT
-           MOVE 'N' TO W-TROUVE
-           PERFORM VARYING IX-MSG FROM 1 BY 1
-                   UNTIL IX-MSG > W-NB-MSG OR W-EST-TROUVE
-              IF W-MSG-ID (IX-MSG) = TRN-MSG-ID
-                 AND W-MSG-EMETTEUR (IX-MSG) = TRN-DBTR-IBAN
-                 MOVE 'O' TO W-TROUVE
-              END-IF
-           END-PERFORM
-           IF W-EST-TROUVE
-              MOVE 'O' TO W-GRP-DOUBLON
-              MOVE 0 TO W-GRP-NB
-              MOVE 0 TO W-GRP-MONTANT
-           ELSE
-              MOVE 'N' TO W-GRP-DOUBLON
-              PERFORM 1210-AJOUTER-REMISE
-              IF NOT W-ERREUR-TECHNIQUE
-                 MOVE TRN-MSG-ID    TO W-MSG-ID (W-NB-MSG)
-                 MOVE TRN-DBTR-IBAN TO W-MSG-EMETTEUR (W-NB-MSG)
-                 MOVE W-DATE-TRT    TO W-MSG-DATE (W-NB-MSG)
-              END-IF
-           END-IF.
-
-       2200-CLORE-REMISE.
+       2100-CLORE-REMISE.
            IF W-GRP-EN-DOUBLE AND W-GRP-NB > 0
               MOVE SPACES        TO VIRREJ-ENR
-              MOVE W-MSG-COURANT TO REJ-MSG-ID
+              MOVE W-RCU-MSG-ID  TO REJ-MSG-ID
               MOVE 0             TO REJ-SEQ
               MOVE 'F'           TO REJ-NIVEAU
               MOVE 'AM05'        TO REJ-CODE-ISO
@@ -421,8 +455,7 @@
               MOVE W-GRP-NB      TO REJ-NB-TX
               MOVE 'R'           TO REJ-ORIGINE
               PERFORM 7000-ECRIRE-REJET
-           END-IF
-           MOVE 'N' TO W-GRP-DOUBLON.
+           END-IF.
 
       *----------------------------------------------------------------*
       * CONTROLES D'UN VIREMENT, DANS L'ORDRE DES REGLES
@@ -789,7 +822,7 @@
            DISPLAY 'VIRCTL;A IMPUTER;' W-NB-VAL
            DISPLAY 'VIRCTL;ENTREPOSES;' W-NB-ATT
            DISPLAY 'VIRCTL;REJETS;' W-NB-REJ
-           CLOSE F-PRM F-CAL F-MSG F-HIS F-TRN
+           CLOSE F-PRM F-CAL F-MSG F-RCU F-HIS F-TRN
                  F-VAL F-ATT F-REJ F-MSGN
            MOVE 'VIRVAL' TO W-FICHIER
            MOVE FS-VAL TO W-STATUT
