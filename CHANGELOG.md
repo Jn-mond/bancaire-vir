@@ -1,8 +1,12 @@
 # Journal des modifications
 
-Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation : [SemVer](https://semver.org/lang/fr/), une version mineure par lot (voir [docs/CONTRIBUER.md](docs/CONTRIBUER.md)).
+Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation : [SemVer](https://semver.org/lang/fr/), une version mineure par lot jusqu'au lot 5, puis selon l'effet du changement (voir [docs/CONTRIBUER.md](docs/CONTRIBUER.md)).
 
 ## [Non publié]
+
+## [0.6.0] - 2026-12-23
+
+Codes de rejet plus précis dans les comptes rendus aux clients (pain.002). **Avant d'installer**, prévenir les clients dont le logiciel lit AM10, AM18 ou RC01. Terminer la chaîne en cours, STEP070 compris, avec la version installée. Aucune reprise de données : un rejet déjà rendu garde son code.
 
 ### Modifié
 
@@ -159,7 +163,8 @@ Lot 2 : adaptateur d'entrée pain.001.001.09 (schéma EPC, nombre et total décl
 
 Lots 0 et 1 : socle, contrôles unitaires COBOL de l'IBAN, du BIC, du montant et du jeu de caractères. Version antérieure au processus de livraison : pas de release GitHub.
 
-[Non publié]: https://github.com/Jn-mond/bancaire-vir/compare/v0.5.2...HEAD
+[Non publié]: https://github.com/Jn-mond/bancaire-vir/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Jn-mond/bancaire-vir/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/Jn-mond/bancaire-vir/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/Jn-mond/bancaire-vir/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Jn-mond/bancaire-vir/compare/v0.4.2...v0.5.0
