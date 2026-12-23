@@ -4,6 +4,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.5.1] - 2026-12-23
+
 Écarts trouvés en comparant la version 0.5.0 au dossier de spécifications (ADR 0012). Terminer la chaîne en cours, STEP070 compris, avec la version installée avant de passer à celle-ci. Aucune reprise de données.
 
 ### Corrigé
@@ -125,7 +127,8 @@ Lot 2 : adaptateur d'entrée pain.001.001.09 (schéma EPC, nombre et total décl
 
 Lots 0 et 1 : socle, contrôles unitaires COBOL de l'IBAN, du BIC, du montant et du jeu de caractères. Version antérieure au processus de livraison : pas de release GitHub.
 
-[Non publié]: https://github.com/Jn-mond/bancaire-vir/compare/v0.5.0...HEAD
+[Non publié]: https://github.com/Jn-mond/bancaire-vir/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/Jn-mond/bancaire-vir/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Jn-mond/bancaire-vir/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/Jn-mond/bancaire-vir/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/Jn-mond/bancaire-vir/compare/v0.4.0...v0.4.1
