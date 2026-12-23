@@ -123,7 +123,7 @@ Réglages faits par le responsable du projet dans *Settings*. Ils ne se versionn
   - exiger la réussite des contrôles `titre-pr`, `construire-et-tester` et `image-docker`, sur une branche à jour ;
   - interdire le force-push et la suppression, sans contournement ;
   - garder le nombre d'approbations à 0 tant que le responsable du projet est seul ; le passer à 1, avec la revue obligatoire du propriétaire du code (`CODEOWNERS`), dès qu'un second contributeur arrive.
-- *Rules* (*ruleset* sur les étiquettes `v*`) : interdire la suppression et la mise à jour.
+- *Rules* (*ruleset* sur les étiquettes `v*`) : interdire la création, la suppression et la mise à jour. Seul un compte autorisé à contourner la règle peut poser une étiquette, donc lancer une livraison ; GitHub le signale alors par « Bypassed rule violations ».
 - *Environments* :
   - `recette` : sans approbation, déploiement limité aux étiquettes `v*` ;
   - `production` : approbation obligatoire du responsable du projet, déploiement limité aux étiquettes `v*`.
