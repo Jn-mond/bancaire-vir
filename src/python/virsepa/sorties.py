@@ -232,15 +232,17 @@ def pain002(rejets: list[dict], jour: date, generation: int) -> list[tuple[str, 
 
 # --- RG-18 : pacs.008 -----------------------------------------------------------------
 
-def _partie(parent, nom: str, raison_sociale: str, ville: str, pays: str) -> None:
+def _partie(parent, nom: str, virement: dict) -> None:
+    """Donneur d'ordre (Dbtr) ou bénéficiaire (Cdtr) : son nom et toute
+    l'adresse reçue du client, dans l'ordre du schéma."""
+    prefixe = f"TRN-{nom.upper()}"
     partie = _sous(parent, NS_PACS008, nom)
-    _sous(partie, NS_PACS008, "Nm", raison_sociale)
-    if ville or pays:
+    _sous(partie, NS_PACS008, "Nm", virement[f"{prefixe}-NAME"])
+    champs = [(champ, valeur) for champ, zone in e.CHAMPS_ADRESSE if (valeur := virement[f"{prefixe}-{zone}"])]
+    if champs:
         adresse = _sous(partie, NS_PACS008, "PstlAdr")
-        if ville:
-            _sous(adresse, NS_PACS008, "TwnNm", ville)
-        if pays:
-            _sous(adresse, NS_PACS008, "Ctry", pays)
+        for champ, valeur in champs:
+            _sous(adresse, NS_PACS008, champ, valeur)
 
 
 def _compte(parent, nom: str, iban: str) -> None:
@@ -278,11 +280,11 @@ def pacs008(emis: list[dict], jour: date, generation: int) -> bytes | None:
         _sous(identifiants, NS_PACS008, "TxId", f"TRNV{jour:%Y%m%d}{generation:04d}{rang:07d}")
         _sous(t, NS_PACS008, "IntrBkSttlmAmt", _montant(v["TRN-AMOUNT"]), Ccy="EUR")
         _sous(t, NS_PACS008, "ChrgBr", "SLEV")
-        _partie(t, "Dbtr", v["TRN-DBTR-NAME"], v["TRN-DBTR-TOWN"], v["TRN-DBTR-CTRY"])
+        _partie(t, "Dbtr", v)
         _compte(t, "DbtrAcct", v["TRN-DBTR-IBAN"])
         _agent(t, "DbtrAgt", BIC_BANQUE)
         _agent(t, "CdtrAgt", bic_benef)
-        _partie(t, "Cdtr", v["TRN-CDTR-NAME"], v["TRN-CDTR-TOWN"], v["TRN-CDTR-CTRY"])
+        _partie(t, "Cdtr", v)
         _compte(t, "CdtrAcct", v["TRN-CDTR-IBAN"])
         if v["TRN-RMT-USTRD"]:
             _sous(_sous(t, NS_PACS008, "RmtInf"), NS_PACS008, "Ustrd", v["TRN-RMT-USTRD"])

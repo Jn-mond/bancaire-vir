@@ -128,12 +128,25 @@ def test_disque_plein(poste, programme, taille_maxi, dd):
     assert dd in journal
 
 
+@pytest.mark.regle("RG-21")
+def test_virtrn_d_un_autre_format(poste):
+    """VIRCTL refuse lui-même un enregistrement sans la marque de format : lu
+    de travers, un virement partirait avec les données d'un autre."""
+    chemin, lancer_programme = poste
+    virtrn, taille = chemin("VIRCTL", "VIRTRN"), e.longueur(e.VIRTRN)
+    octets = virtrn.read_bytes()
+    virtrn.write_bytes(octets[:taille + 604] + b"    " + octets[taille + 608:])
+    code, journal = lancer_programme("VIRCTL")
+    assert code == 12 and "VIRTRN" in journal, journal
+
+
 @pytest.mark.regle("RG-20")
 def test_disque_plein_sur_les_rejets_puis_la_liste_des_remises(poste):
     """Aucun virement accepté : les premières écritures sont un rejet, puis VIRMSGN."""
     chemin, lancer_programme = poste
     virtrn = chemin("VIRCTL", "VIRTRN")
-    usd = virtrn.read_bytes()[1220:1830]
+    taille = e.longueur(e.VIRTRN)
+    usd = virtrn.read_bytes()[2 * taille:3 * taille]
     virtrn.write_bytes(usd)
     code, journal = lancer_programme("VIRCTL", 100)
     assert code == 12 and "VIRREJC" in journal, journal

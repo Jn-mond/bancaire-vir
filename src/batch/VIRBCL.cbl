@@ -44,14 +44,14 @@
        DATA DIVISION.
        FILE SECTION.
        FD  F-TRN  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
-                  RECORD CONTAINS 610 CHARACTERS.
-       01  TRN-ENR-F                PIC X(610).
+                  RECORD CONTAINS 2000 CHARACTERS.
+       01  TRN-ENR-F                PIC X(2000).
        FD  F-EMI  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
-                  RECORD CONTAINS 610 CHARACTERS.
-       01  EMI-ENR-F                PIC X(610).
+                  RECORD CONTAINS 2000 CHARACTERS.
+       01  EMI-ENR-F                PIC X(2000).
        FD  F-ATT  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
-                  RECORD CONTAINS 610 CHARACTERS.
-       01  ATT-ENR-F                PIC X(610).
+                  RECORD CONTAINS 2000 CHARACTERS.
+       01  ATT-ENR-F                PIC X(2000).
        FD  F-REJC RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 190 CHARACTERS.
        01  REJC-ENR-F               PIC X(190).

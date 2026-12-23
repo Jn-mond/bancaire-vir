@@ -26,6 +26,7 @@ from pathlib import Path
 from lxml import etree
 
 from virsepa import annuaire
+from virsepa import enregistrements as e
 
 ESPACE_NOMS = "urn:iso:std:iso:20022:tech:xsd:pain.001.001.09"
 
@@ -43,6 +44,7 @@ class Adresse:
     ville: str | None = None
     pays: str | None = None
     lignes: list[str] = field(default_factory=list)
+    detail: dict[str, str] = field(default_factory=dict)  # autres champs, par nom XML
 
 
 @dataclass
@@ -143,10 +145,11 @@ def _adresse(parent, adresse: Adresse | None) -> None:
     if adresse is None:
         return
     a = _sous(parent, "PstlAdr")
-    for nom, valeur in (("StrtNm", adresse.rue), ("PstCd", adresse.cp),
-                        ("TwnNm", adresse.ville), ("Ctry", adresse.pays)):
-        if valeur:
-            _sous(a, nom, valeur)
+    valeurs = {"StrtNm": adresse.rue, "PstCd": adresse.cp, "TwnNm": adresse.ville,
+               "Ctry": adresse.pays} | adresse.detail
+    for nom, _ in e.CHAMPS_ADRESSE:
+        if valeurs.get(nom):
+            _sous(a, nom, valeurs[nom])
     for ligne in adresse.lignes:
         _sous(a, "AdrLine", ligne)
 

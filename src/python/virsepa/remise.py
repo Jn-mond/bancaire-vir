@@ -85,15 +85,21 @@ def _montant(texte: str) -> tuple[Decimal, str]:
     return valeur, " "
 
 
-def _adresse(partie) -> tuple[str, str, str]:
-    """Type (S, H, U ou espace), ville et pays d'une adresse postale."""
+def _adresse(partie, prefixe: str) -> dict[str, str]:
+    """Zones d'adresse de VIRTRN (préfixe TRN-DBTR ou TRN-CDTR) : le type (S, H,
+    U ou espace) et tous les champs reçus, sans tri ni troncature. Le schéma
+    garantit que chacun tient dans sa zone."""
     adresse = partie.find("p:PstlAdr", NS)
     if adresse is None:
-        return " ", "", ""
-    ville, pays = _texte(adresse, "p:TwnNm"), _texte(adresse, "p:Ctry")
+        return {f"{prefixe}-{zone}": "" for _, zone in e.CHAMPS_ADRESSE} | {f"{prefixe}-ADR-TYP": " "}
+    recus = {nom: iter(adresse.findall(f"p:{nom}", NS)) for nom, _ in e.CHAMPS_ADRESSE}
+    zones = {}
+    for nom, zone in e.CHAMPS_ADRESSE:  # AdrLine y figure deux fois : une zone par ligne
+        noeud = next(recus[nom], None)
+        zones[f"{prefixe}-{zone}"] = "" if noeud is None else (noeud.text or "").strip()
     a_lignes = adresse.find("p:AdrLine", NS) is not None
-    type_adresse = ("H" if ville else "U") if a_lignes else "S"
-    return type_adresse, ville, pays
+    type_adresse = ("H" if zones[f"{prefixe}-TOWN"] else "U") if a_lignes else "S"
+    return zones | {f"{prefixe}-ADR-TYP": type_adresse}
 
 
 def _date(texte: str) -> int:
@@ -169,14 +175,12 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
                                          montant=total_lot, nb_tx=len(transactions)))
             continue
         nom_donneur = _texte(lot, "p:Dbtr/p:Nm")
-        adr_d = _adresse(lot.find("p:Dbtr", NS))
-        commun = {
+        commun = _adresse(lot.find("p:Dbtr", NS), "TRN-DBTR") | {
             "TRN-MSG-ID": msg_id,
             "TRN-PMTINF-ID": pmtinf_id,
             "TRN-PMT-MTD": _texte(lot, "p:PmtMtd"),
             "TRN-REQ-DATE": _date(_texte(lot, "p:ReqdExctnDt/p:Dt")),
             "TRN-DBTR-NAME": nom_donneur[:LONGUEUR_NOM],
-            "TRN-DBTR-ADR-TYP": adr_d[0], "TRN-DBTR-TOWN": adr_d[1], "TRN-DBTR-CTRY": adr_d[2],
             "TRN-DBTR-IBAN": _texte(lot, "p:DbtrAcct/p:Id/p:IBAN"),
             "TRN-DBTR-BIC": _texte(lot, "p:DbtrAgt/p:FinInstnId/p:BICFI"),
         }
@@ -191,11 +195,10 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
                 continue
             montant, indic = _montant(_texte(tx, "p:Amt/p:InstdAmt"))
             nom_benef = _texte(tx, "p:Cdtr/p:Nm")
-            adr_c = _adresse(tx.find("p:Cdtr", NS))
             motifs = tx.findall("p:RmtInf/p:Ustrd", NS)
             drapeau_nom = ("D" if len(nom_donneur) > LONGUEUR_NOM else
                            "C" if len(nom_benef) > LONGUEUR_NOM else " ")
-            resultat.transactions.append(commun | {
+            resultat.transactions.append(commun | _adresse(tx.find("p:Cdtr", NS), "TRN-CDTR") | {
                 "TRN-SEQ": seq,
                 "TRN-SVC-LVL": _texte(tx, "p:PmtTpInf/p:SvcLvl/p:Cd") or _texte(lot, "p:PmtTpInf/p:SvcLvl/p:Cd"),
                 "TRN-CHRG-BR": _texte(tx, "p:ChrgBr") or _texte(lot, "p:ChrgBr"),
@@ -205,7 +208,6 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
                 "TRN-AMT-FLAG": indic,
                 "TRN-CDTR-BIC": _texte(tx, "p:CdtrAgt/p:FinInstnId/p:BICFI"),
                 "TRN-CDTR-NAME": nom_benef[:LONGUEUR_NOM],
-                "TRN-CDTR-ADR-TYP": adr_c[0], "TRN-CDTR-TOWN": adr_c[1], "TRN-CDTR-CTRY": adr_c[2],
                 "TRN-CDTR-IBAN": _texte(tx, "p:CdtrAcct/p:Id/p:IBAN"),
                 "TRN-RMT-USTRD": motifs[0].text.strip() if motifs else "",
                 "TRN-RMT-COUNT": len(motifs),

@@ -1,5 +1,5 @@
       *----------------------------------------------------------------
-      * VIRTRN - ENREGISTREMENT DE 610 OCTETS
+      * VIRTRN - ENREGISTREMENT DE 2000 OCTETS
       * GENERE PAR python -m virsepa.enregistrements : NE PAS MODIFIER
       * POSITIONS : DOSSIER DE SPECIFICATIONS, SECTION 7
       *----------------------------------------------------------------
@@ -60,4 +60,63 @@
            05 TRN-ORIGINE          PIC X(1).
       *    597-604 DATE D'EXECUTION RETENUE (VIRCTL)
            05 TRN-DATE-EXEC        PIC 9(8).
-           05 FILLER               PIC X(6).
+      *    605-608 FORMAT DE L'ENREGISTREMENT
+           05 TRN-FORMAT           PIC X(4).
+              88 TRN-FORMAT-OK     VALUE '0002'.
+      *    609-678 DBTR/PSTLADR/DEPT
+           05 TRN-DBTR-DEPT        PIC X(70).
+      *    679-748 DBTR/PSTLADR/SUBDEPT
+           05 TRN-DBTR-SUB-DEPT    PIC X(70).
+      *    749-818 DBTR/PSTLADR/STRTNM
+           05 TRN-DBTR-STREET      PIC X(70).
+      *    819-834 DBTR/PSTLADR/BLDGNB
+           05 TRN-DBTR-BLDG-NB     PIC X(16).
+      *    835-869 DBTR/PSTLADR/BLDGNM
+           05 TRN-DBTR-BLDG-NAME   PIC X(35).
+      *    870-939 DBTR/PSTLADR/FLR
+           05 TRN-DBTR-FLOOR       PIC X(70).
+      *    940-955 DBTR/PSTLADR/PSTBX
+           05 TRN-DBTR-PO-BOX      PIC X(16).
+      *    956-1025 DBTR/PSTLADR/ROOM
+           05 TRN-DBTR-ROOM        PIC X(70).
+      *    1026-1041 DBTR/PSTLADR/PSTCD
+           05 TRN-DBTR-POST-CD     PIC X(16).
+      *    1042-1076 DBTR/PSTLADR/TWNLCTNNM
+           05 TRN-DBTR-TOWN-LOC    PIC X(35).
+      *    1077-1111 DBTR/PSTLADR/DSTRCTNM
+           05 TRN-DBTR-DISTRICT    PIC X(35).
+      *    1112-1146 DBTR/PSTLADR/CTRYSUBDVSN
+           05 TRN-DBTR-CTRY-SUB    PIC X(35).
+      *    1147-1216 DBTR/PSTLADR/ADRLINE
+           05 TRN-DBTR-ADR-LINE-1  PIC X(70).
+      *    1217-1286 DBTR/PSTLADR/ADRLINE
+           05 TRN-DBTR-ADR-LINE-2  PIC X(70).
+      *    1287-1356 CDTR/PSTLADR/DEPT
+           05 TRN-CDTR-DEPT        PIC X(70).
+      *    1357-1426 CDTR/PSTLADR/SUBDEPT
+           05 TRN-CDTR-SUB-DEPT    PIC X(70).
+      *    1427-1496 CDTR/PSTLADR/STRTNM
+           05 TRN-CDTR-STREET      PIC X(70).
+      *    1497-1512 CDTR/PSTLADR/BLDGNB
+           05 TRN-CDTR-BLDG-NB     PIC X(16).
+      *    1513-1547 CDTR/PSTLADR/BLDGNM
+           05 TRN-CDTR-BLDG-NAME   PIC X(35).
+      *    1548-1617 CDTR/PSTLADR/FLR
+           05 TRN-CDTR-FLOOR       PIC X(70).
+      *    1618-1633 CDTR/PSTLADR/PSTBX
+           05 TRN-CDTR-PO-BOX      PIC X(16).
+      *    1634-1703 CDTR/PSTLADR/ROOM
+           05 TRN-CDTR-ROOM        PIC X(70).
+      *    1704-1719 CDTR/PSTLADR/PSTCD
+           05 TRN-CDTR-POST-CD     PIC X(16).
+      *    1720-1754 CDTR/PSTLADR/TWNLCTNNM
+           05 TRN-CDTR-TOWN-LOC    PIC X(35).
+      *    1755-1789 CDTR/PSTLADR/DSTRCTNM
+           05 TRN-CDTR-DISTRICT    PIC X(35).
+      *    1790-1824 CDTR/PSTLADR/CTRYSUBDVSN
+           05 TRN-CDTR-CTRY-SUB    PIC X(35).
+      *    1825-1894 CDTR/PSTLADR/ADRLINE
+           05 TRN-CDTR-ADR-LINE-1  PIC X(70).
+      *    1895-1964 CDTR/PSTLADR/ADRLINE
+           05 TRN-CDTR-ADR-LINE-2  PIC X(70).
+           05 FILLER               PIC X(36).

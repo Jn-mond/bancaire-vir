@@ -35,9 +35,11 @@ src/copy/         copybooks : paramètres d'appel (suffixe L), table IBAN (VIRIB
                   VIRPRM), tous générés
 src/python/       paquet virsepa : adaptateurs ISO 20022 d'entrée (remise) et de
                   sortie (sorties), annuaire des banques, orchestration de la
-                  chaîne, calendrier T2, générateur de remises
+                  chaîne, calendrier T2, générateur de remises, reprise de
+                  l'entrepôt des versions 0.4.x
 data/ref/         annuaire synthétique des banques VIRBQE (IBAN -> BIC, RG-22)
-jcl/              JCL de référence du job VIRJ0100 pour z/OS (non exécuté)
+jcl/              JCL de référence pour z/OS (non exécutés) : chaîne VIRJ0100,
+                  reprise de l'entrepôt VIRJ0090
 schemas/          schémas XSD de l'EPC utilisés (voir SOURCE.md)
 tests/cobol/      tests unitaires COBOL (suffixe UT), pilotes de test (VIRPILOT, VIRLECTD)
 tests/python/     tests de la chaîne, tests de propriétés (Hypothesis)
@@ -77,7 +79,7 @@ cd /mnt/c/Dev/VirementSepa
 make remise-demo
 ```
 
-La commande génère une remise synthétique de 3 lots et 60 virements (`build/remise.xml`), la valide contre le schéma de l'EPC et la convertit en 60 enregistrements de 610 octets (`build/VIRTRN.dat`).
+La commande génère une remise synthétique de 3 lots et 60 virements (`build/remise.xml`), la valide contre le schéma de l'EPC et la convertit en 60 enregistrements de 2 000 octets (`build/VIRTRN.dat`).
 
 ## Démonstration de la chaîne de nuit
 
@@ -115,6 +117,14 @@ Les fichiers de chaque journée restent dans `build/demo/<date>/`, ses messages 
 | STEP070 | VIRADPAC (Python) | pacs.008.001.08 des virements émis (RG-18) ; pain.002.001.10 par remise rejetée (RG-19) |
 
 Codes retour : 0 normal, 4 rejets présents ou virement réglé en retard, 12 erreur technique, 16 bouclage faux. Tout autre code (programme planté) est traité comme 12 (ADR 0008). Après un incident avant STEP060, on relance le job entier : rien n'est imputé deux fois (ADR 0005). Après un incident dans STEP070, on relance cette étape seule : elle relit la génération du jour et redonne les mêmes messages (ADR 0007).
+
+## Mise à jour depuis une version 0.4.x
+
+L'enregistrement VIRTRN a changé de longueur. Terminer la chaîne en cours avec l'ancienne version, installer la nouvelle, puis convertir une fois les virements entreposés (ADR 0009) :
+
+```bash
+PYTHONPATH=src/python python3 -m virsepa.reprise <dossier de l'état>
+```
 
 ## Références
 
