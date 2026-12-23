@@ -8,7 +8,7 @@ La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remi
 
 | Lot | Contenu | État |
 | --- | --- | --- |
-| 0 | [Dossier de spécifications](docs/SPECIFICATION.md) (22 règles sourcées) | Version 2.0, à jour de la 0.5.2 |
+| 0 | [Dossier de spécifications](docs/SPECIFICATION.md) (22 règles sourcées) | Version 2.0, à jour de la 0.6.0 |
 | 1 | Socle, contrôles unitaires | Terminé : IBAN, BIC, montant, jeu de caractères |
 | 2 | Adaptateur d'entrée pain.001 | Terminé : schéma EPC, nombre et total déclarés, conversion en VIRTRN |
 | 3 | Moteur COBOL PGVIRCTL, PGVIRIMP, PGVIRBCL et chaîne de nuit | Terminé : 19 règles livrées sur 21, reprise sans double débit, bouclage |

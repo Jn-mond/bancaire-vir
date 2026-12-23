@@ -2,7 +2,7 @@
 
 | Élément | Valeur |
 | --- | --- |
-| Version du dossier | 2.0 du 23/12/2026, à jour de la version 0.5.2 du code |
+| Version du dossier | 2.0 du 23/12/2026, à jour de la version 0.6.0 du code |
 | Remplace | Version 1.0, validée le 02/12/2026 (lot 0). Les écarts sont en section 13 |
 | Auteur | Jean Markenson Mondesir — TRINOVA Consulting |
 | Nature | Projet personnel de démonstration, données entièrement synthétiques. Ce n'est pas une solution prête pour la production |
@@ -390,6 +390,7 @@ Critères de qualité : aucun avertissement de compilation ; toutes les règles 
 | 5 | Adresse complète, remises retenues, purge et archivage | 0.5.0 |
 | — | Écarts avec ce dossier : RG-12, RG-15, RG-19, RG-20 | 0.5.1 |
 | — | Noms des composants (ADR 0013), contrôle des dates, vérification avec Visual COBOL | 0.5.2 |
+| — | Codes de rejet plus précis : RG-03, RG-22 (ADR 0014) | 0.6.0 |
 
 Les rapports de tests sont dans `docs/rapports/`, le détail des versions dans le [journal des modifications](../CHANGELOG.md).
 

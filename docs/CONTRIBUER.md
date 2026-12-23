@@ -84,7 +84,7 @@ docker run --rm -v "$PWD:/app" bancaire-vir make chaine-demo
 
 ## 6. Versions, environnements et livraison
 
-- Numérotation [SemVer](https://semver.org/lang/fr/) : `0.N.0` pour la fin du lot N tant que le projet n'est pas publié (lot 5), `0.N.P` pour un correctif.
+- Numérotation [SemVer](https://semver.org/lang/fr/) : `0.N.0` pour la fin du lot N jusqu'au lot 5. À partir de la 0.6.0, version mineure pour une nouvelle fonction ou un changement que les clients ou l'exploitation doivent prendre en compte dans leurs échanges, `0.N.P` pour un correctif.
 - Le `CHANGELOG.md` suit le format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Chaque PR ajoute sa ligne dans la section « Non publié ».
 
 | Environnement | Contenu | Accès |
