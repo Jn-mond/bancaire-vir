@@ -7,7 +7,8 @@
       *           VIRCAL  CALENDRIER DES JOURS OUVRABLES T2
       *           VIRMSG  REMISES DEJA RECUES (RG-02)
       *           VIRHIS  HISTORIQUE DES VIREMENTS IMPUTES (RG-14)
-      *           VIRTRN  VIREMENTS DU JOUR + SORTIES D'ENTREPOT
+      *           VIRTRN  VIREMENTS DU JOUR + SORTIES D'ENTREPOT, LU
+      *                   DEUX FOIS (DOUBLONS DE L'ENTREPOT, RG-14)
       * SORTIES : VIRVAL  VIREMENTS A IMPUTER CE JOUR
       *           VIRATT  VIREMENTS ENTREPOSES (DATE FUTURE, RG-16)
       *           VIRREJC REJETS (NIVEAUX F ET T)
@@ -56,7 +57,7 @@
        01  VAL-ENR                  PIC X(610).
        FD  F-ATT  RECORDING MODE IS F RECORD CONTAINS 610 CHARACTERS.
        01  ATT-ENR                  PIC X(610).
-       FD  F-REJ  RECORDING MODE IS F RECORD CONTAINS 150 CHARACTERS.
+       FD  F-REJ  RECORDING MODE IS F RECORD CONTAINS 190 CHARACTERS.
            COPY VIRREJ.
        FD  F-MSGN RECORDING MODE IS F RECORD CONTAINS 80 CHARACTERS.
        01  MSGN-ENR                 PIC X(80).
@@ -72,10 +73,17 @@
        01  FS-MSGN                  PIC X(2).
        01  W-RC                     PIC 9(2) VALUE 0.
            88 W-ERREUR-TECHNIQUE    VALUE 12.
+       01  W-FICHIER                PIC X(8).
+       01  W-STATUT                 PIC X(2).
+           88 W-STATUT-OK           VALUE '00'.
+           88 W-STATUT-FIN          VALUE '10'.
        01  W-DATE-TRT               PIC 9(8).
        01  W-JOUR-TRT               PIC S9(9) COMP.
        01  W-JOUR                   PIC S9(9) COMP.
        01  W-DATE-EXEC              PIC 9(8).
+       01  W-DATE-LUE               PIC 9(8).
+       01  W-ANCIENNETE             PIC S9(9) COMP.
+       01  W-JOUR-PRECEDENT         PIC S9(9) COMP VALUE 0.
        01  W-CODE                   PIC X(4).
        01  W-REGLE                  PIC X(5).
       *    CALENDRIER : JOURS CONSECUTIFS, CLE CROISSANTE (SEARCH ALL)
@@ -146,16 +154,42 @@
            ELSE
               READ F-PRM
               IF FS-PRM NOT = '00'
-                 DISPLAY 'VIRCTL - PARAMETRES ABSENTS'
+                 DISPLAY 'VIRCTL - VIRPRM ABSENT OU ILLISIBLE '
+                         FS-PRM
                  MOVE 12 TO W-RC
               ELSE
-                 MOVE PRM-DATE-TRT TO W-DATE-TRT
-                 COMPUTE W-JOUR-TRT =
-                         FUNCTION INTEGER-OF-DATE (W-DATE-TRT)
+                 PERFORM 1050-LIRE-PARAMETRES
                  PERFORM 1100-CHARGER-CALENDRIER
                  PERFORM 1200-CHARGER-REMISES
                  PERFORM 1300-CHARGER-HISTORIQUE
+                 PERFORM 1400-CHARGER-ENTREPOT
               END-IF
+           END-IF.
+
+       1050-LIRE-PARAMETRES.
+           MOVE 'VIRPRM' TO W-FICHIER
+           IF PRM-FIN-ADR-NS IS NOT NUMERIC
+              OR PRM-DUREE-MSG IS NOT NUMERIC
+              OR PRM-DUREE-DOUBLON IS NOT NUMERIC
+              OR PRM-HORIZON IS NOT NUMERIC
+              PERFORM 9300-DONNEE-INVALIDE
+           END-IF
+           IF PRM-DATE-TRT IS NUMERIC
+              MOVE PRM-DATE-TRT TO W-DATE-LUE
+           ELSE
+              MOVE 0 TO W-DATE-LUE
+           END-IF
+           PERFORM 1060-CONVERTIR-DATE
+           MOVE W-DATE-LUE TO W-DATE-TRT
+           MOVE W-JOUR     TO W-JOUR-TRT.
+
+      *    DATE AAAAMMJJ DE W-DATE-LUE EN NUMERO DE JOUR DANS W-JOUR.
+      *    UNE DATE IMPOSSIBLE (31 FEVRIER, ZONE A BLANC) REND 12 :
+      *    ELLE FAUSSERAIT LES CONTROLES DE DOUBLON.
+       1060-CONVERTIR-DATE.
+           COMPUTE W-JOUR = FUNCTION INTEGER-OF-DATE (W-DATE-LUE)
+           IF W-JOUR NOT > 0 AND NOT W-ERREUR-TECHNIQUE
+              PERFORM 9300-DONNEE-INVALIDE
            END-IF.
 
        1100-CHARGER-CALENDRIER.
@@ -165,23 +199,32 @@
                  DISPLAY 'VIRCTL - CALENDRIER TROP LONG'
                  MOVE 12 TO W-RC
               ELSE
-                 IF W-NB-CAL > 0
-                    COMPUTE W-JOUR =
-                            FUNCTION INTEGER-OF-DATE (CAL-DATE)
-                          - FUNCTION INTEGER-OF-DATE
-                            (W-CAL-DATE (W-NB-CAL))
-                    IF W-JOUR NOT = 1
-                       DISPLAY 'VIRCTL - CALENDRIER NON CONSECUTIF '
-                               CAL-DATE
-                       MOVE 12 TO W-RC
-                    END-IF
+                 MOVE 'VIRCAL' TO W-FICHIER
+                 IF CAL-DATE IS NUMERIC
+                    MOVE CAL-DATE TO W-DATE-LUE
+                 ELSE
+                    MOVE 0 TO W-DATE-LUE
                  END-IF
+                 PERFORM 1060-CONVERTIR-DATE
+                 IF CAL-OUVRE NOT = 'O' AND NOT = 'N'
+                    PERFORM 9300-DONNEE-INVALIDE
+                 END-IF
+                 IF W-NB-CAL > 0
+                    AND W-JOUR NOT = W-JOUR-PRECEDENT + 1
+                    DISPLAY 'VIRCTL - CALENDRIER NON CONSECUTIF '
+                            CAL-DATE
+                    MOVE 12 TO W-RC
+                 END-IF
+                 MOVE W-JOUR TO W-JOUR-PRECEDENT
                  ADD 1 TO W-NB-CAL
-                 MOVE CAL-DATE  TO W-CAL-DATE (W-NB-CAL)
+                 MOVE W-DATE-LUE TO W-CAL-DATE (W-NB-CAL)
                  MOVE CAL-OUVRE TO W-CAL-OUVRE (W-NB-CAL)
               END-IF
               READ F-CAL
            END-PERFORM
+           MOVE 'VIRCAL' TO W-FICHIER
+           MOVE FS-CAL TO W-STATUT
+           PERFORM 9000-VERIFIER-FIN
            IF W-NB-CAL = 0
               DISPLAY 'VIRCTL - CALENDRIER VIDE'
               MOVE 12 TO W-RC
@@ -191,9 +234,15 @@
        1200-CHARGER-REMISES.
            READ F-MSG
            PERFORM UNTIL FS-MSG NOT = '00' OR W-ERREUR-TECHNIQUE
-              COMPUTE W-JOUR = W-JOUR-TRT
-                    - FUNCTION INTEGER-OF-DATE (MSG-DATE)
-              IF W-JOUR <= PRM-DUREE-MSG
+              MOVE 'VIRMSG' TO W-FICHIER
+              IF MSG-DATE IS NUMERIC
+                 MOVE MSG-DATE TO W-DATE-LUE
+              ELSE
+                 MOVE 0 TO W-DATE-LUE
+              END-IF
+              PERFORM 1060-CONVERTIR-DATE
+              SUBTRACT W-JOUR FROM W-JOUR-TRT GIVING W-ANCIENNETE
+              IF W-ANCIENNETE <= PRM-DUREE-MSG
                  PERFORM 1210-AJOUTER-REMISE
                  IF NOT W-ERREUR-TECHNIQUE
                     MOVE MSG-ID       TO W-MSG-ID (W-NB-MSG)
@@ -202,7 +251,10 @@
                  END-IF
               END-IF
               READ F-MSG
-           END-PERFORM.
+           END-PERFORM
+           MOVE 'VIRMSG' TO W-FICHIER
+           MOVE FS-MSG TO W-STATUT
+           PERFORM 9000-VERIFIER-FIN.
 
        1210-AJOUTER-REMISE.
            IF W-NB-MSG >= W-MAX-MSG
@@ -216,9 +268,18 @@
        1300-CHARGER-HISTORIQUE.
            READ F-HIS
            PERFORM UNTIL FS-HIS NOT = '00' OR W-ERREUR-TECHNIQUE
-              COMPUTE W-JOUR = W-JOUR-TRT
-                    - FUNCTION INTEGER-OF-DATE (HIS-DATE-TRT)
-              IF W-JOUR <= PRM-DUREE-DOUBLON
+              MOVE 'VIRHIS'     TO W-FICHIER
+              IF HIS-DATE-TRT IS NUMERIC
+                 MOVE HIS-DATE-TRT TO W-DATE-LUE
+              ELSE
+                 MOVE 0 TO W-DATE-LUE
+              END-IF
+              PERFORM 1060-CONVERTIR-DATE
+              IF HIS-MONTANT IS NOT NUMERIC
+                 PERFORM 9300-DONNEE-INVALIDE
+              END-IF
+              SUBTRACT W-JOUR FROM W-JOUR-TRT GIVING W-ANCIENNETE
+              IF W-ANCIENNETE <= PRM-DUREE-DOUBLON
                  PERFORM 1310-AJOUTER-DEJA-VU
                  IF NOT W-ERREUR-TECHNIQUE
                     MOVE HIS-DBTR-IBAN TO W-DBL-DBTR-IBAN (W-NB-DBL)
@@ -228,7 +289,43 @@
                  END-IF
               END-IF
               READ F-HIS
-           END-PERFORM.
+           END-PERFORM
+           MOVE 'VIRHIS' TO W-FICHIER
+           MOVE FS-HIS TO W-STATUT
+           PERFORM 9000-VERIFIER-FIN.
+
+      *    RG-14 : UN VIREMENT QUI ATTEND SON ECHEANCE A DEJA ETE
+      *    ACCEPTE. IL N'EST PAS ENCORE DANS VIRHIS : SANS CETTE
+      *    PREMIERE LECTURE, SON DOUBLE SERAIT PAYE. LES SORTIES
+      *    D'ENTREPOT SUIVENT LA REMISE DANS VIRTRN, D'OU LA RELECTURE.
+       1400-CHARGER-ENTREPOT.
+           READ F-TRN
+           PERFORM UNTIL FS-TRN NOT = '00' OR W-ERREUR-TECHNIQUE
+              EVALUATE TRN-ORIGINE
+                 WHEN 'R'
+                    CONTINUE
+                 WHEN 'E'
+                    PERFORM 1310-AJOUTER-DEJA-VU
+                    IF NOT W-ERREUR-TECHNIQUE
+                       PERFORM 1320-RETENIR-VIREMENT
+                    END-IF
+                 WHEN OTHER
+                    MOVE 'VIRTRN' TO W-FICHIER
+                    PERFORM 9300-DONNEE-INVALIDE
+              END-EVALUATE
+              READ F-TRN
+           END-PERFORM
+           MOVE 'VIRTRN' TO W-FICHIER
+           MOVE FS-TRN   TO W-STATUT
+           PERFORM 9000-VERIFIER-FIN
+           IF NOT W-ERREUR-TECHNIQUE
+              CLOSE F-TRN
+              OPEN INPUT F-TRN
+              IF FS-TRN NOT = '00'
+                 DISPLAY 'VIRCTL - REOUVERTURE DE VIRTRN ' FS-TRN
+                 SET W-ERREUR-TECHNIQUE TO TRUE
+              END-IF
+           END-IF.
 
        1310-AJOUTER-DEJA-VU.
            IF W-NB-DBL >= W-MAX-DBL
@@ -237,6 +334,12 @@
            ELSE
               ADD 1 TO W-NB-DBL
            END-IF.
+
+       1320-RETENIR-VIREMENT.
+           MOVE TRN-DBTR-IBAN TO W-DBL-DBTR-IBAN (W-NB-DBL)
+           MOVE TRN-E2E-ID    TO W-DBL-E2E-ID (W-NB-DBL)
+           MOVE TRN-AMOUNT    TO W-DBL-MONTANT (W-NB-DBL)
+           MOVE TRN-CDTR-IBAN TO W-DBL-CDTR-IBAN (W-NB-DBL).
 
       *----------------------------------------------------------------*
       * BOUCLE PRINCIPALE, AVEC RUPTURE SUR LA REMISE (RG-02)
@@ -252,16 +355,19 @@
                  ADD 1 TO W-GRP-NB
                  IF TRN-AMOUNT IS NUMERIC
                     ADD TRN-AMOUNT TO W-GRP-MONTANT
+                       ON SIZE ERROR
+                          MOVE 'VIRTRN' TO W-FICHIER
+                          PERFORM 9300-DONNEE-INVALIDE
+                    END-ADD
                  END-IF
               ELSE
                  PERFORM 3000-CONTROLER-VIREMENT
               END-IF
               READ F-TRN
            END-PERFORM
-           IF FS-TRN NOT = '10' AND NOT W-ERREUR-TECHNIQUE
-              DISPLAY 'VIRCTL - ERREUR DE LECTURE VIRTRN ' FS-TRN
-              MOVE 12 TO W-RC
-           END-IF
+           MOVE 'VIRTRN' TO W-FICHIER
+           MOVE FS-TRN TO W-STATUT
+           PERFORM 9000-VERIFIER-FIN
            PERFORM 2200-CLORE-REMISE.
 
       *    RG-02 : UNE REMISE DEJA RECUE DU MEME EMETTEUR EST REJETEE
@@ -301,6 +407,7 @@
               MOVE 'RG-02'       TO REJ-REGLE
               MOVE W-GRP-MONTANT TO REJ-MONTANT
               MOVE W-GRP-NB      TO REJ-NB-TX
+              MOVE 'R'           TO REJ-ORIGINE
               PERFORM 7000-ECRIRE-REJET
            END-IF
            MOVE 'N' TO W-GRP-DOUBLON.
@@ -541,18 +648,21 @@
            MOVE W-DATE-EXEC TO TRN-DATE-EXEC
            IF W-DATE-EXEC > W-DATE-TRT
               WRITE ATT-ENR FROM VIRTRN-ENR
+              MOVE 'VIRATT' TO W-FICHIER
+              MOVE FS-ATT TO W-STATUT
+              PERFORM 9100-VERIFIER-ECRITURE
               ADD 1 TO W-NB-ATT
            ELSE
               WRITE VAL-ENR FROM VIRTRN-ENR
+              MOVE 'VIRVAL' TO W-FICHIER
+              MOVE FS-VAL TO W-STATUT
+              PERFORM 9100-VERIFIER-ECRITURE
               ADD 1 TO W-NB-VAL
            END-IF
            IF TRN-ORIGINE = 'R'
               PERFORM 1310-AJOUTER-DEJA-VU
               IF NOT W-ERREUR-TECHNIQUE
-                 MOVE TRN-DBTR-IBAN TO W-DBL-DBTR-IBAN (W-NB-DBL)
-                 MOVE TRN-E2E-ID    TO W-DBL-E2E-ID (W-NB-DBL)
-                 MOVE TRN-AMOUNT    TO W-DBL-MONTANT (W-NB-DBL)
-                 MOVE TRN-CDTR-IBAN TO W-DBL-CDTR-IBAN (W-NB-DBL)
+                 PERFORM 1320-RETENIR-VIREMENT
               END-IF
            END-IF.
 
@@ -571,10 +681,15 @@
               MOVE 0 TO REJ-MONTANT
            END-IF
            MOVE 1             TO REJ-NB-TX
+           MOVE TRN-ORIGINE   TO REJ-ORIGINE
+           MOVE TRN-DBTR-IBAN TO REJ-DBTR-IBAN
            PERFORM 7000-ECRIRE-REJET.
 
        7000-ECRIRE-REJET.
            WRITE VIRREJ-ENR
+           MOVE 'VIRREJC' TO W-FICHIER
+           MOVE FS-REJ TO W-STATUT
+           PERFORM 9100-VERIFIER-ECRITURE
            ADD 1 TO W-NB-REJ
            IF W-RC < 4
               MOVE 4 TO W-RC
@@ -586,8 +701,11 @@
        8000-TERMINER.
            IF NOT W-ERREUR-TECHNIQUE
               PERFORM VARYING IX-MSG FROM 1 BY 1
-                      UNTIL IX-MSG > W-NB-MSG
+                      UNTIL IX-MSG > W-NB-MSG OR W-ERREUR-TECHNIQUE
                  WRITE MSGN-ENR FROM W-MSG (IX-MSG)
+                 MOVE 'VIRMSGN' TO W-FICHIER
+                 MOVE FS-MSGN TO W-STATUT
+                 PERFORM 9100-VERIFIER-ECRITURE
               END-PERFORM
            END-IF
            DISPLAY 'VIRCTL;LUS;' W-NB-LUS
@@ -595,4 +713,46 @@
            DISPLAY 'VIRCTL;ENTREPOSES;' W-NB-ATT
            DISPLAY 'VIRCTL;REJETS;' W-NB-REJ
            CLOSE F-PRM F-CAL F-MSG F-HIS F-TRN
-                 F-VAL F-ATT F-REJ F-MSGN.
+                 F-VAL F-ATT F-REJ F-MSGN
+           MOVE 'VIRVAL' TO W-FICHIER
+           MOVE FS-VAL TO W-STATUT
+           PERFORM 9200-VERIFIER-FERMETURE
+           MOVE 'VIRATT' TO W-FICHIER
+           MOVE FS-ATT TO W-STATUT
+           PERFORM 9200-VERIFIER-FERMETURE
+           MOVE 'VIRREJC' TO W-FICHIER
+           MOVE FS-REJ TO W-STATUT
+           PERFORM 9200-VERIFIER-FERMETURE
+           MOVE 'VIRMSGN' TO W-FICHIER
+           MOVE FS-MSGN TO W-STATUT
+           PERFORM 9200-VERIFIER-FERMETURE.
+
+      *----------------------------------------------------------------*
+      * CONTROLE DES ENTREES-SORTIES. SEUL LE STATUT 10 TERMINE UNE
+      * LECTURE, SEUL LE STATUT 00 VALIDE UNE ECRITURE : TOUT AUTRE
+      * STATUT REND 12 ET LA CHAINE S'ARRETE SANS RIEN VALIDER.
+      *----------------------------------------------------------------*
+       9000-VERIFIER-FIN.
+           IF NOT W-STATUT-FIN AND NOT W-ERREUR-TECHNIQUE
+              DISPLAY 'VIRCTL - ERREUR DE LECTURE ' W-FICHIER
+                      ' STATUT ' W-STATUT
+              SET W-ERREUR-TECHNIQUE TO TRUE
+           END-IF.
+
+       9100-VERIFIER-ECRITURE.
+           IF NOT W-STATUT-OK
+              DISPLAY 'VIRCTL - ERREUR D''ECRITURE ' W-FICHIER
+                      ' STATUT ' W-STATUT
+              SET W-ERREUR-TECHNIQUE TO TRUE
+           END-IF.
+
+       9200-VERIFIER-FERMETURE.
+           IF NOT W-STATUT-OK AND NOT W-ERREUR-TECHNIQUE
+              DISPLAY 'VIRCTL - ERREUR DE FERMETURE ' W-FICHIER
+                      ' STATUT ' W-STATUT
+              SET W-ERREUR-TECHNIQUE TO TRUE
+           END-IF.
+
+       9300-DONNEE-INVALIDE.
+           DISPLAY 'VIRCTL - DONNEE INVALIDE DANS ' W-FICHIER
+           SET W-ERREUR-TECHNIQUE TO TRUE.

@@ -53,7 +53,7 @@
 //            DCB=(RECFM=FB,LRECL=610,BLKSIZE=0)
 //VIRREJA  DD DSN=&&VIRREJA,DISP=(NEW,PASS),
 //            SPACE=(TRK,(5,5),RLSE),
-//            DCB=(RECFM=FB,LRECL=150,BLKSIZE=0)
+//            DCB=(RECFM=FB,LRECL=190,BLKSIZE=0)
 //SYSOUT   DD SYSOUT=*
 //*
 //*--------------------------------------------------------------------
@@ -92,7 +92,7 @@
 //            DCB=(RECFM=FB,LRECL=610,BLKSIZE=0)
 //VIRREJC  DD DSN=&&VIRREJC,DISP=(NEW,PASS),
 //            SPACE=(TRK,(5,5),RLSE),
-//            DCB=(RECFM=FB,LRECL=150,BLKSIZE=0)
+//            DCB=(RECFM=FB,LRECL=190,BLKSIZE=0)
 //VIRMSGN  DD DSN=&&VIRMSGN,DISP=(NEW,PASS),
 //            SPACE=(TRK,(5,5),RLSE),
 //            DCB=(RECFM=FB,LRECL=80,BLKSIZE=0)
@@ -118,11 +118,12 @@
 //            DCB=(RECFM=FB,LRECL=610,BLKSIZE=0)
 //VIRREJI  DD DSN=&&VIRREJI,DISP=(NEW,PASS),
 //            SPACE=(TRK,(5,5),RLSE),
-//            DCB=(RECFM=FB,LRECL=150,BLKSIZE=0)
+//            DCB=(RECFM=FB,LRECL=190,BLKSIZE=0)
 //SYSOUT   DD SYSOUT=*
 //*
 //*--------------------------------------------------------------------
-//* STEP050 : VIRBCL - BOUCLAGE (RG-20). RC 16 : LA CHAINE S'ARRETE
+//* STEP050 : VIRBCL - BOUCLAGE (RG-20) DES VIREMENTS, DES COMPTES
+//*           ET DE L'HISTORIQUE. RC 16 : LA CHAINE S'ARRETE
 //*--------------------------------------------------------------------
 //STEP050  EXEC PGM=VIRBCL,COND=(4,LT)
 //STEPLIB  DD DISP=SHR,DSN=&LOAD
@@ -132,6 +133,9 @@
 //VIRATT   DD DSN=&&VIRATTN,DISP=(OLD,PASS)
 //VIRREJC  DD DSN=&&VIRREJC,DISP=(OLD,PASS)
 //VIRREJI  DD DSN=&&VIRREJI,DISP=(OLD,PASS)
+//VIRHISJ  DD DSN=&&VIRHISJ,DISP=(OLD,PASS)
+//VIRCPT   DD DISP=SHR,DSN=&HLQ..VIRCPT(0)
+//VIRCPTN  DD DSN=&&VIRCPTN,DISP=(OLD,PASS)
 //SYSOUT   DD SYSOUT=*
 //*
 //*--------------------------------------------------------------------
@@ -168,7 +172,7 @@
 //         DD DSN=&&VIRREJI,DISP=(OLD,DELETE)
 //REJ1     DD DSN=&HLQ..VIRREJ(+1),DISP=(NEW,CATLG,DELETE),
 //            SPACE=(TRK,(5,5),RLSE),
-//            DCB=(RECFM=FB,LRECL=150,BLKSIZE=0)
+//            DCB=(RECFM=FB,LRECL=190,BLKSIZE=0)
 //TOOLIN   DD *
   COPY FROM(CPTN) TO(CPT1)
   COPY FROM(HISA) TO(HIS1)

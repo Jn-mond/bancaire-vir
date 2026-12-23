@@ -7,6 +7,33 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 ### Ajouté
 
 - Normes de codage COBOL et JCL (`docs/NORMES_CODAGE.md`) : noms, maintenabilité, robustesse, portabilité z/OS, modernisation, et écarts relevés dans le code existant.
+- Tests `test_zero_erreur.py` (un test par défaut corrigé ci-dessous) et `test_conservation.py` (semaines de traitement tirées au hasard : pas un centime perdu ni payé deux fois).
+
+### Modifié
+
+- RG-20 : le bouclage contrôle aussi les comptes et l'historique, au centime. VIRBCL lit trois fichiers de plus (`VIRCPT`, `VIRCPTN`, `VIRHISJ`).
+- Les identifiants et les noms des messages émis portent le numéro de génération (`pacs008-20261203-G0003.xml`).
+- Compilation COBOL avec les contrôles à l'exécution (`-debug`).
+
+### Corrigé
+
+Défauts de la version 0.4.0 (ADR 0008) :
+
+- Un commentaire XML dans un montant faussait le débit (100,00 lu 1).
+- Un doublon d'un virement encore entreposé était payé deux fois (RG-14).
+- Un programme COBOL planté passait pour un succès et la génération était validée.
+- Disque plein, fichier coupé ou donnée illisible : le programme rendait 0. Il rend 12.
+- Un virement entreposé réglé en retard était débité mais jamais émis. Il part, avec une alerte.
+- Un identifiant client illisible ou vide empêchait l'émission de tous les virements du jour.
+- Une date d'exécution avec fuseau horaire, ou une année à cinq chiffres, faisait planter la chaîne.
+- Deux passages le même jour donnaient des messages de même identifiant.
+- pain.002 d'une remise en double : nombre et total du fichier d'origine rétablis, et rejet d'un virement entreposé de la même remise rendu à part.
+- Deux clients employant le même identifiant de remise pouvaient recevoir un compte rendu commun. VIRREJ passe à 190 octets pour les séparer : terminer la chaîne en cours avant d'installer cette version.
+- STEP070 : fichier absent signalé, messages écrits tous ou aucun, messages périmés retirés.
+- Une coupure juste avant la bascule de génération bloquait toutes les relances ; deux chaînes simultanées pouvaient partir des mêmes soldes.
+- Une coupure de courant pouvait laisser des fichiers vides dans la génération active ; un fichier des comptes vide était accepté.
+- Un schéma XSD abîmé faisait planter la chaîne au lieu de rendre 12 ; le `MsgId` d'une remise non conforme pouvait être perdu ou lu dans un commentaire.
+- L'annuaire refusait des IBAN en minuscules que VIRIBAN accepte (RG-22) ; un texte trop long était tronqué sans erreur.
 
 ## [0.4.0] - 2026-12-21
 

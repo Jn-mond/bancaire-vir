@@ -63,7 +63,7 @@ def test_virement_rejete_a_l_imputation(etat, tmp_path):
     cr = lancer(etat, tmp_path, remise(tx("E2E-0001", "6000.00"), tx("E2E-0002", "6000.00")))
     [document] = pain002(cr)
     entete = document.find("p:CstmrPmtStsRpt/p:GrpHdr", P2)
-    assert entete.findtext("p:MsgId", namespaces=P2) == "TRNV-STS-20261202-0001"
+    assert entete.findtext("p:MsgId", namespaces=P2) == "TRNV-STS-20261202-0002-0001"
     assert entete.findtext("p:DbtrAgt/p:FinInstnId/p:BICFI", namespaces=P2) == "TRNVFRP0"
     groupe = document.find("p:CstmrPmtStsRpt/p:OrgnlGrpInfAndSts", P2)
     assert groupe.findtext("p:OrgnlMsgId", namespaces=P2) == "VIR-2026-12-02-0001"
@@ -147,7 +147,7 @@ def test_rejet_differe_d_un_virement_entrepose(etat, tmp_path):
                 for d in documents]
     assert origines == ["VIR-2026-12-02-0001", "VIR-2026-12-07-0001"]
     assert [d.findtext("p:CstmrPmtStsRpt/p:GrpHdr/p:MsgId", namespaces=P2) for d in documents] == [
-        "TRNV-STS-20261207-0001", "TRNV-STS-20261207-0002"]
+        "TRNV-STS-20261207-0004-0001", "TRNV-STS-20261207-0004-0002"]
     assert textes(documents[0], ".//p:TxInfAndSts/p:StsRsnInf/p:Rsn/p:Cd", P2) == ["AM04"]
 
 
@@ -168,7 +168,7 @@ def test_virements_emis_vers_la_place(etat, tmp_path):
                                        tx("E2E-0002", "89.90", BENEF_BE, "PEETERS JAN", bic="DEMFBEB0XXX")))
     document = pacs008(cr)
     entete = document.find("p:FIToFICstmrCdtTrf/p:GrpHdr", P8)
-    assert entete.findtext("p:MsgId", namespaces=P8) == "TRNV-SCT-20261202-0001"
+    assert entete.findtext("p:MsgId", namespaces=P8) == "TRNV-SCT-20261202-0002"
     assert entete.findtext("p:NbOfTxs", namespaces=P8) == "2"
     assert entete.find("p:TtlIntrBkSttlmAmt", P8).text == "1339.90"
     assert entete.find("p:TtlIntrBkSttlmAmt", P8).get("Ccy") == "EUR"
@@ -240,7 +240,6 @@ def premier_ouvrable(jour: date) -> date:
 @pytest.mark.parametrize("virement, jour", [
     (trn("R", J, J - timedelta(days=1)), J),                          # retenue autre que le jour
     (trn("R", J + timedelta(days=1), J), J),                          # réglé avant la date demandée
-    (trn("E", date(2026, 12, 5), date(2026, 12, 8)), date(2026, 12, 8)),  # entreposé réglé en retard
     (trn("R", date(2026, 12, 5), date(2026, 12, 5)), date(2026, 12, 5)),  # samedi : T2 fermé
 ])
 def test_date_de_reglement_refusee(virement, jour):
@@ -251,15 +250,15 @@ def test_date_de_reglement_refusee(virement, jour):
 @pytest.mark.regle("RG-18")
 @settings(max_examples=200, deadline=None)
 @given(st.dates(min_value=date(2026, 1, 1), max_value=date(2028, 12, 31)))
-def test_entrepose_regle_au_premier_jour_ouvrable_et_jamais_plus_tard(demandee):
+def test_entrepose_regle_au_premier_jour_ouvrable_sinon_retard_signale(demandee):
     """Pour un virement entreposé, le moment de réception est la date demandée
     (directive (UE) 2015/2366, art. 78) : il est réglé le premier jour ouvrable
-    T2 à partir de cette date, et un jour plus tard serait un retard."""
+    T2 à partir de cette date ; un jour plus tard, le retard est signalé."""
     reglement = premier_ouvrable(demandee)
     assert sorties.date_reglement(trn("E", demandee, reglement), reglement) == reglement
+    assert sorties.retard(trn("E", demandee, reglement)) is None
     suivant = premier_ouvrable(reglement + timedelta(days=1))
-    with pytest.raises(sorties.ErreurEmission):
-        sorties.date_reglement(trn("E", demandee, suivant), suivant)
+    assert "RETARD" in sorties.retard(trn("E", demandee, suivant))
 
 
 @pytest.mark.regle("RG-18")

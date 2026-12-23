@@ -11,7 +11,9 @@ COBC      ?= cobc
 # -Wall : tous les avertissements. Un avertissement COBOL (fichier .cbl ou
 # .cpy) fait échouer la construction ; les messages du compilateur C
 # sous-jacent sont affichés sans bloquer.
-COBFLAGS  ?= -std=ibm-strict -Wall -I src/copy
+# -debug : contrôles à l'exécution (indices, références partielles, données
+# non numériques), comme SSRANGE et NUMCHECK sur z/OS.
+COBFLAGS  ?= -std=ibm-strict -Wall -debug -I src/copy
 BUILD     := build
 # Tout source de src/cobol est un sous-programme ; tout source de
 # tests/cobol est un programme de test (suffixe UT) ou un pilote.

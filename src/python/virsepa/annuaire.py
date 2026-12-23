@@ -25,7 +25,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parents[3]
 ANNUAIRE = RACINE / "data/ref/VIRBQE.csv"
 REGISTRE = json.loads(files("schwifty").joinpath("iban_registry/generated.json").read_text("utf-8"))
-_CLASSES = {"n": "[0-9]", "a": "[A-Z]", "c": "[A-Z0-9]"}
+_CLASSES = {"n": "[0-9]", "a": "[A-Z]", "c": "[A-Za-z0-9]"}
 
 
 @dataclass(frozen=True)

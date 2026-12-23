@@ -34,7 +34,7 @@ def test_virtrn_fait_610_octets_aux_positions_du_dossier():
 
 def test_longueurs_des_autres_fichiers_conformes_au_dossier():
     longueurs = {nom: e.longueur(d) for nom, d in e.DISPOSITIONS.items()}
-    assert longueurs == {"VIRTRN": 610, "VIRREJ": 150, "VIRCPT": 150, "VIRHIS": 200,
+    assert longueurs == {"VIRTRN": 610, "VIRREJ": 190, "VIRCPT": 150, "VIRHIS": 200,
                          "VIRMSG": 80, "VIRCAL": 10, "VIRPRM": 80}
 
 

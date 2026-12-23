@@ -22,12 +22,15 @@ l'étape seule redonne les mêmes octets (reprise, ADR 0005 et 0007).
 
 Usage :
     python -m virsepa.sorties <génération> <AAAA-MM-JJ> <dossier de sortie>
-Code retour : 0 normal, 12 erreur technique (message invalide, date de
-règlement fausse, BIC introuvable).
+Code retour : 0 normal, 4 virement réglé en retard (émis, mais signalé),
+12 erreur technique (fichier absent ou abîmé, message invalide, date de
+règlement fausse, BIC introuvable, panne d'écriture) : rien n'est émis.
 """
 
 from __future__ import annotations
 
+import os
+import re
 import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -62,6 +65,7 @@ class Emission:
     pacs008: Path | None = None
     pain002: list[Path] = field(default_factory=list)
     message: str = ""
+    alertes: list[str] = field(default_factory=list)
 
 
 def _date(aaaammjj: int) -> date:
@@ -85,14 +89,33 @@ def date_reglement(virement: dict, jour: date) -> date:
         raise ErreurEmission(f"{e2e} : {retenue} n'est pas un jour ouvrable T2")
     if retenue < demandee:
         raise ErreurEmission(f"{e2e} : réglé le {retenue}, avant la date demandée {demandee}")
-    if virement["TRN-ORIGINE"] == "E":
-        # Entreposé : réglé le premier jour ouvrable à partir de l'échéance.
-        echeance = demandee
-        while not cal.est_ouvrable(echeance):
-            echeance += timedelta(days=1)
-        if retenue != echeance:
-            raise ErreurEmission(f"{e2e} : échu le {echeance}, réglé le {retenue}")
     return retenue
+
+
+def retard(virement: dict) -> str | None:
+    """Alerte si un virement entreposé est réglé après son échéance, le premier
+    jour ouvrable à partir de la date demandée (jour de traitement manqué).
+
+    Le compte est déjà débité : retenir le virement aggraverait le retard. Il
+    part donc, et l'exploitation est prévenue par le code retour 4."""
+    if virement["TRN-ORIGINE"] != "E":
+        return None
+    echeance, retenue = _date(virement["TRN-REQ-DATE"]), _date(virement["TRN-DATE-EXEC"])
+    while not cal.est_ouvrable(echeance):
+        echeance += timedelta(days=1)
+    if retenue <= echeance:
+        return None
+    return f"RETARD {virement['TRN-E2E-ID']} : échu le {echeance}, réglé le {retenue}"
+
+
+def numero_generation(generation: Path) -> int:
+    """Numéro de la génération lue (G0002 -> 2). Il entre dans l'identifiant de
+    chaque message : unique même si la chaîne passe deux fois le même jour, et
+    inchangé quand on relance l'étape sur la même génération."""
+    trouve = re.fullmatch(r"G(\d{4,})", generation.name)
+    if not trouve:
+        raise ErreurEmission(f"{generation} n'est pas une génération G0001, G0002…")
+    return int(trouve.group(1)) % 10000
 
 
 # --- Construction XML -------------------------------------------------------------
@@ -131,17 +154,46 @@ def _nombre_et_total(parent, rejet: dict) -> None:
         _sous(parent, NS_PAIN002, "OrgnlCtrlSum", _montant(rejet["REJ-MONTANT"]))
 
 
-def pain002(rejets: list[dict], jour: date) -> list[tuple[str, bytes]]:
+def _reference(texte: str) -> str:
+    """Identifiant du client tel qu'on peut le lui rendre : un caractère que
+    XML ou VIRREJ ne sait pas porter devient « ? », un vide NOTPROVIDED."""
+    return re.sub(r"[\x00-\x1f\x7f-\x9f]", "?", texte) or "NOTPROVIDED"
+
+
+def _comptes_rendus(rejets: list[dict]) -> list[tuple[str, list[dict]]]:
+    """Rejets regroupés par compte rendu, par identifiant de remise croissant.
+
+    Le MsgId ne suffit pas : deux clients peuvent employer le même, et une
+    remise renvoyée (rejet F de RG-02) peut croiser le rejet d'un virement
+    entreposé de l'envoi d'origine. Les rejets de la remise du jour, reçue d'un
+    seul client, vont ensemble ; ceux de l'entrepôt sont séparés par compte
+    débité, pour qu'aucun client ne reçoive les références d'un autre."""
+    groupes: dict[tuple, list[dict]] = defaultdict(list)
+    for rejet in rejets:
+        if rejet["REJ-ORIGINE"] not in ("R", "E"):
+            raise ErreurEmission(f"VIRREJ : origine {rejet['REJ-ORIGINE']!r} inconnue")
+        entrepose = rejet["REJ-ORIGINE"] == "E"
+        compte = rejet["REJ-DBTR-IBAN"] if entrepose else ""
+        groupes[_reference(rejet["REJ-MSG-ID"]), entrepose, compte].append(rejet)
+    resultat = []
+    for (msg_id, _, _), liste in sorted(groupes.items()):
+        fichier = [r for r in liste if r["REJ-NIVEAU"] == "F"]
+        if fichier:  # nombre et total du fichier reçu, rejets de l'adaptateur compris
+            liste = [fichier[0] | {
+                "REJ-NB-TX": sum(r["REJ-NB-TX"] for r in liste),
+                "REJ-MONTANT": sum((r["REJ-MONTANT"] for r in liste), Decimal(0))}]
+        resultat.append((msg_id, liste))
+    return resultat
+
+
+def pain002(rejets: list[dict], jour: date, generation: int) -> list[tuple[str, bytes]]:
     """Un compte rendu par remise rejetée en tout ou partie, par identifiant
     de remise croissant. Rend des couples (identifiant de remise, XML)."""
-    par_remise: dict[str, list[dict]] = defaultdict(list)
-    for rejet in rejets:
-        par_remise[rejet["REJ-MSG-ID"] or "NOTPROVIDED"].append(rejet)
     messages = []
-    for numero, (msg_id, liste) in enumerate(sorted(par_remise.items()), start=1):
+    for numero, (msg_id, liste) in enumerate(_comptes_rendus(rejets), start=1):
         document, rapport = _document(NS_PAIN002, "CstmrPmtStsRpt")
         entete = _sous(rapport, NS_PAIN002, "GrpHdr")
-        identifiant = f"TRNV-STS-{jour:%Y%m%d}-{numero:04d}"
+        identifiant = f"TRNV-STS-{jour:%Y%m%d}-{generation:04d}-{numero:04d}"
         _sous(entete, NS_PAIN002, "MsgId", identifiant)
         _sous(entete, NS_PAIN002, "CreDtTm", f"{jour.isoformat()}T{HEURE_CREATION}")
         _sous(_sous(_sous(entete, NS_PAIN002, "DbtrAgt"), NS_PAIN002, "FinInstnId"),
@@ -161,7 +213,7 @@ def pain002(rejets: list[dict], jour: date) -> list[tuple[str, bytes]]:
                 par_lot[rejet["REJ-PMTINF-ID"]].append(rejet)
             for pmtinf_id, rejets_lot in par_lot.items():
                 lot = _sous(rapport, NS_PAIN002, "OrgnlPmtInfAndSts")
-                _sous(lot, NS_PAIN002, "OrgnlPmtInfId", pmtinf_id)
+                _sous(lot, NS_PAIN002, "OrgnlPmtInfId", _reference(pmtinf_id))
                 niveau_lot = [r for r in rejets_lot if r["REJ-NIVEAU"] == "L"]
                 if niveau_lot:
                     _nombre_et_total(lot, niveau_lot[0])
@@ -171,7 +223,7 @@ def pain002(rejets: list[dict], jour: date) -> list[tuple[str, bytes]]:
                 for rejet in sorted(rejets_lot, key=lambda r: r["REJ-SEQ"]):
                     virement = _sous(lot, NS_PAIN002, "TxInfAndSts")
                     _sous(virement, NS_PAIN002, "StsId", f"{identifiant}-{rejet['REJ-SEQ']:07d}")
-                    _sous(virement, NS_PAIN002, "OrgnlEndToEndId", rejet["REJ-E2E-ID"])
+                    _sous(virement, NS_PAIN002, "OrgnlEndToEndId", _reference(rejet["REJ-E2E-ID"]))
                     _sous(virement, NS_PAIN002, "TxSts", "RJCT")
                     _motif(virement, rejet["REJ-CODE-ISO"])
         messages.append((msg_id, _valider(document, XSD_PAIN002, f"pain.002 {identifiant}")))
@@ -199,7 +251,7 @@ def _agent(parent, nom: str, bic: str) -> None:
     _sous(_sous(_sous(parent, NS_PACS008, nom), NS_PACS008, "FinInstnId"), NS_PACS008, "BICFI", bic)
 
 
-def pacs008(emis: list[dict], jour: date) -> bytes | None:
+def pacs008(emis: list[dict], jour: date, generation: int) -> bytes | None:
     """Le message des virements émis du jour, ou None s'il n'y en a pas."""
     if not emis:
         return None
@@ -207,7 +259,7 @@ def pacs008(emis: list[dict], jour: date) -> bytes | None:
     [reglement] = dates  # tous réglés le jour même (date_reglement l'a vérifié)
     document, transfert = _document(NS_PACS008, "FIToFICstmrCdtTrf")
     entete = _sous(transfert, NS_PACS008, "GrpHdr")
-    _sous(entete, NS_PACS008, "MsgId", f"TRNV-SCT-{jour:%Y%m%d}-0001")
+    _sous(entete, NS_PACS008, "MsgId", f"TRNV-SCT-{jour:%Y%m%d}-{generation:04d}")
     _sous(entete, NS_PACS008, "CreDtTm", f"{jour.isoformat()}T{HEURE_CREATION}")
     _sous(entete, NS_PACS008, "NbOfTxs", str(len(emis)))
     total = sum((v["TRN-AMOUNT"] for v in emis), Decimal(0))
@@ -223,7 +275,7 @@ def pacs008(emis: list[dict], jour: date) -> bytes | None:
         t = _sous(transfert, NS_PACS008, "CdtTrfTxInf")
         identifiants = _sous(t, NS_PACS008, "PmtId")
         _sous(identifiants, NS_PACS008, "EndToEndId", v["TRN-E2E-ID"])
-        _sous(identifiants, NS_PACS008, "TxId", f"TRNV{jour:%Y%m%d}{rang:07d}")
+        _sous(identifiants, NS_PACS008, "TxId", f"TRNV{jour:%Y%m%d}{generation:04d}{rang:07d}")
         _sous(t, NS_PACS008, "IntrBkSttlmAmt", _montant(v["TRN-AMOUNT"]), Ccy="EUR")
         _sous(t, NS_PACS008, "ChrgBr", "SLEV")
         _partie(t, "Dbtr", v["TRN-DBTR-NAME"], v["TRN-DBTR-TOWN"], v["TRN-DBTR-CTRY"])
@@ -239,38 +291,54 @@ def pacs008(emis: list[dict], jour: date) -> bytes | None:
 
 # --- Étape complète ----------------------------------------------------------------
 
-def _lire(chemin: Path, dispo) -> list[dict]:
-    if not chemin.exists():
-        return []
-    donnees, taille = chemin.read_bytes(), e.longueur(dispo)
-    return [e.lire(dispo, donnees[i:i + taille]) for i in range(0, len(donnees), taille)]
+def _ecrire(sortie: Path, messages: dict[str, bytes], perimes: str) -> None:
+    """Écrit tous les messages ou aucun : d'abord sous un nom provisoire, puis
+    renommés une fois le dernier écrit. Les fichiers d'un passage précédent de
+    la même génération (motif perimes) sont retirés, pour qu'aucun message
+    périmé ne parte avec les bons."""
+    sortie.mkdir(parents=True, exist_ok=True)
+    provisoires = {sortie / nom: sortie / f"{nom}.tmp" for nom in messages}
+    try:
+        for provisoire, octets in zip(provisoires.values(), messages.values(), strict=True):
+            provisoire.write_bytes(octets)
+        for ancien in sortie.glob(perimes):
+            if ancien not in provisoires:
+                ancien.unlink()
+        for chemin, provisoire in provisoires.items():
+            os.replace(provisoire, chemin)
+    except OSError:
+        for provisoire in provisoires.values():
+            provisoire.unlink(missing_ok=True)
+        raise
 
 
 def emettre(generation: Path, jour: date, sortie: Path) -> Emission:
     """STEP070 : messages du jour à partir d'une génération. Rien n'est écrit
     si un seul message est en erreur."""
     try:
-        message_pacs = pacs008(_lire(generation / "VIREMI.dat", e.VIRTRN), jour)
-        comptes_rendus = pain002(_lire(generation / "VIRREJ.dat", e.VIRREJ), jour)
-    except ErreurEmission as erreur:
+        numero = numero_generation(generation)
+        emis = e.lire_fichier(e.VIRTRN, generation / "VIREMI.dat")
+        rejets = e.lire_fichier(e.VIRREJ, generation / "VIRREJ.dat")
+        message_pacs, comptes_rendus = pacs008(emis, jour, numero), pain002(rejets, jour, numero)
+        suffixe = f"{jour:%Y%m%d}-{generation.name}"
+        messages = {f"pacs008-{suffixe}.xml": message_pacs} if message_pacs else {}
+        messages |= {f"pain002-{suffixe}-{n:04d}.xml": xml for n, (_, xml) in enumerate(comptes_rendus, start=1)}
+        _ecrire(sortie, messages, f"pa*-{suffixe}*.xml")
+    except (ErreurEmission, OSError, ValueError, etree.LxmlError) as erreur:
         return Emission(code_retour=12, message=str(erreur))
-    sortie.mkdir(parents=True, exist_ok=True)
-    resultat = Emission()
-    if message_pacs:
-        resultat.pacs008 = sortie / f"pacs008-{jour:%Y%m%d}.xml"
-        resultat.pacs008.write_bytes(message_pacs)
-    for numero, (_, xml) in enumerate(comptes_rendus, start=1):
-        chemin = sortie / f"pain002-{jour:%Y%m%d}-{numero:04d}.xml"
-        chemin.write_bytes(xml)
-        resultat.pain002.append(chemin)
-    return resultat
+    alertes = [alerte for v in emis if (alerte := retard(v))]
+    return Emission(code_retour=4 if alertes else 0, alertes=alertes,
+                    pacs008=sortie / f"pacs008-{suffixe}.xml" if message_pacs else None,
+                    pain002=[sortie / nom for nom in messages if nom.startswith("pain002")])
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     generation, jour, sortie = Path(argv[0]), date.fromisoformat(argv[1]), Path(argv[2])
     resultat = emettre(generation, jour, sortie)
-    if resultat.code_retour:
+    for alerte in resultat.alertes:
+        print(f"VIRADPAC - {alerte}", file=sys.stderr)
+    if resultat.code_retour > 4:
         print(f"VIRADPAC - ERREUR : {resultat.message}", file=sys.stderr)
     else:
         print(f"VIRADPAC - pacs.008 : {'1' if resultat.pacs008 else '0'}, "

@@ -21,6 +21,7 @@ Code retour : 0 aucun rejet, 4 rejets présents, 12 erreur technique.
 from __future__ import annotations
 
 import argparse
+import html
 import re
 import sys
 from dataclasses import dataclass, field
@@ -54,7 +55,7 @@ class Rejet:
             "REJ-MSG-ID": self.msg_id, "REJ-PMTINF-ID": self.pmtinf_id, "REJ-SEQ": self.seq,
             "REJ-E2E-ID": self.e2e, "REJ-NIVEAU": self.niveau, "REJ-CODE-ISO": self.code,
             "REJ-REGLE": self.regle, "REJ-MONTANT": self.montant.quantize(Decimal("0.01"), ROUND_DOWN),
-            "REJ-NB-TX": self.nb_tx,
+            "REJ-NB-TX": self.nb_tx, "REJ-ORIGINE": "R",
         })
 
 
@@ -95,9 +96,24 @@ def _adresse(partie) -> tuple[str, str, str]:
     return type_adresse, ville, pays
 
 
-def _rejet_fichier(xml: bytes, code: str, regle: str) -> Conversion:
-    trouve = re.search(rb"<(?:\w+:)?MsgId>([^<]{1,35})</(?:\w+:)?MsgId>", xml)
-    msg_id = trouve.group(1).decode("utf-8", "replace").strip() if trouve else ""
+def _date(texte: str) -> int:
+    """Date xs:date en AAAAMMJJ. Le fuseau horaire facultatif (Z, +01:00) est
+    ignoré : la date demandée est un jour de la banque. Une année hors des
+    quatre chiffres devient le 31/12/9999, que RG-16 rejette (DT01)."""
+    trouve = re.match(r"(\d{4})-(\d\d)-(\d\d)(?!\d)", texte)
+    return int("".join(trouve.groups())) if trouve else 99991231
+
+
+def _rejet_fichier(xml: bytes, code: str, regle: str, document=None) -> Conversion:
+    """Rejet de tout le fichier. Le MsgId vient du document s'il est bien
+    formé, sinon d'une recherche dans le texte brut."""
+    if document is not None:
+        noeud = next(document.iter("{*}MsgId"), None)
+        msg_id = "" if noeud is None else "".join(noeud.itertext())
+    else:
+        trouve = re.search(rb"<(?:\w+:)?MsgId>([^<]*)</(?:\w+:)?MsgId>", re.sub(rb"(?s)<!--.*?-->", b"", xml))
+        msg_id = html.unescape(trouve.group(1).decode("utf-8", "replace")) if trouve else ""
+    msg_id = msg_id.strip()[:35].rstrip()
     return Conversion(rejets=[Rejet("F", code, regle, msg_id=msg_id)])
 
 
@@ -111,13 +127,19 @@ def _controle_compte(declare_nb: str, declare_total: str, nb: int, total: Decima
 
 def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
     # RG-01 : bien formé, puis conforme au schéma EPC.
+    # Commentaires et instructions de traitement sont retirés dès la lecture :
+    # sinon ils coupent les valeurs (« 1<!-- -->00.00 » serait lu 1).
     try:
-        document = etree.fromstring(xml, etree.XMLParser(resolve_entities=False, no_network=True))
+        document = etree.fromstring(xml, etree.XMLParser(
+            resolve_entities=False, no_network=True, remove_comments=True, remove_pis=True))
     except etree.XMLSyntaxError:
         return _rejet_fichier(xml, "FF01", "RG-01")
+    # Un message ISO 20022 n'a pas de DTD ; ses entités fausseraient les valeurs.
+    if document.getroottree().docinfo.internalDTD is not None:
+        return _rejet_fichier(xml, "FF01", "RG-01", document)
     schema = etree.XMLSchema(etree.parse(str(chemin_xsd)))
     if not schema.validate(document):
-        return _rejet_fichier(xml, "FF01", "RG-01")
+        return _rejet_fichier(xml, "FF01", "RG-01", document)
 
     initiation = document.find("p:CstmrCdtTrfInitn", NS)
     msg_id = _texte(initiation, "p:GrpHdr/p:MsgId")
@@ -152,7 +174,7 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
             "TRN-MSG-ID": msg_id,
             "TRN-PMTINF-ID": pmtinf_id,
             "TRN-PMT-MTD": _texte(lot, "p:PmtMtd"),
-            "TRN-REQ-DATE": int(_texte(lot, "p:ReqdExctnDt/p:Dt").replace("-", "")),
+            "TRN-REQ-DATE": _date(_texte(lot, "p:ReqdExctnDt/p:Dt")),
             "TRN-DBTR-NAME": nom_donneur[:LONGUEUR_NOM],
             "TRN-DBTR-ADR-TYP": adr_d[0], "TRN-DBTR-TOWN": adr_d[1], "TRN-DBTR-CTRY": adr_d[2],
             "TRN-DBTR-IBAN": _texte(lot, "p:DbtrAcct/p:Id/p:IBAN"),
@@ -205,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
         resultat = convertir(xml, args.xsd)
         args.virtrn.write_bytes(b"".join(e.ecrire(e.VIRTRN, t) for t in resultat.transactions))
         args.virrej.write_bytes(b"".join(r.enregistrement() for r in resultat.rejets))
-    except (OSError, etree.XMLSchemaParseError) as erreur:
+    except (OSError, ValueError, etree.LxmlError) as erreur:
         print(f"VIRADPIN - ERREUR TECHNIQUE : {erreur}", file=sys.stderr)
         return 12
     print(f"VIRADPIN - {len(resultat.transactions)} transaction(s), {len(resultat.rejets)} rejet(s)")

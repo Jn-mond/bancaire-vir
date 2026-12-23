@@ -1,7 +1,7 @@
 # ADR 0006 — Choix d'interprétation des règles du moteur (lot 3)
 
 - Date : 02/12/2026
-- Statut : accepté
+- Statut : accepté ; RG-14 complétée par l'ADR 0008 (doublon d'un virement entreposé)
 
 ## Contexte
 
