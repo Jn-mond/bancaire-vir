@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Modifié
+
+- Sous-programmes `VIRBIC`, `VIRCAR`, `VIRIBAN` et `VIRMNT` : codes retour nommés (niveaux 88 des copybooks d'interface) et préfixe `L-` pour la `LOCAL-STORAGE`. Aucun changement de résultat.
+- `BLOCK CONTAINS 0 RECORDS` dans toutes les `FD` : sur z/OS, le système choisit la taille de bloc.
+
 ## [0.4.2] - 2026-12-23
 
 Première version livrée avec les corrections de la 0.4.1 : l'étiquette `v0.4.1` existe, mais son image n'a jamais été publiée. Le code de la chaîne est celui de la 0.4.1. Terminer la chaîne en cours avec la 0.4.0 avant d'installer cette version.

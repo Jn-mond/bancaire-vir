@@ -23,29 +23,29 @@
            GOBACK.
 
        0100-CONTROLER-MONTANT.
-           MOVE 00     TO VMT-RC
+           SET VMT-OK TO TRUE
            MOVE SPACES TO VMT-CODE-ISO
            MOVE SPACES TO VMT-LIBELLE
            EVALUATE TRUE
-              WHEN VMT-INDIC NOT = SPACE AND NOT = 'D' AND NOT = 'O'
-                 MOVE 35     TO VMT-RC
+              WHEN NOT VMT-INDIC-VALIDE
+                 SET VMT-INDIC-INCONNU TO TRUE
                  MOVE 'FF01' TO VMT-CODE-ISO
                  MOVE 'INDICATEUR DE MONTANT INCONNU' TO VMT-LIBELLE
-              WHEN VMT-INDIC = 'D'
-                 MOVE 33     TO VMT-RC
+              WHEN VMT-INDIC-DECIMALES
+                 SET VMT-DECIMALES-KO TO TRUE
                  MOVE 'FF01' TO VMT-CODE-ISO
                  MOVE 'PLUS DE DEUX DECIMALES' TO VMT-LIBELLE
-              WHEN VMT-INDIC = 'O'
-                 MOVE 32     TO VMT-RC
+              WHEN VMT-INDIC-CAPACITE
+                 SET VMT-DEPASSEMENT TO TRUE
                  MOVE 'AM02' TO VMT-CODE-ISO
                  MOVE 'MONTANT SUPERIEUR AU MAXIMUM SCT'
                    TO VMT-LIBELLE
               WHEN VMT-MONTANT IS NOT NUMERIC
-                 MOVE 34     TO VMT-RC
+                 SET VMT-NON-NUMERIQUE TO TRUE
                  MOVE 'FF01' TO VMT-CODE-ISO
                  MOVE 'ZONE MONTANT NON NUMERIQUE' TO VMT-LIBELLE
               WHEN VMT-MONTANT = ZERO
-                 MOVE 31     TO VMT-RC
+                 SET VMT-NUL TO TRUE
                  MOVE 'AM01' TO VMT-CODE-ISO
                  MOVE 'MONTANT NUL' TO VMT-LIBELLE
               WHEN OTHER

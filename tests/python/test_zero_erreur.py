@@ -468,14 +468,26 @@ def test_rejet_d_origine_inconnue_n_est_pas_emis():
 @pytest.mark.parametrize("programme", ["VIRCTL", "VIRIMP", "VIRBCL"])
 def test_longueur_declaree_dans_chaque_fd(programme):
     """RECORD CONTAINS doit valoir la longueur de l'enregistrement qui suit.
-    GnuCOBOL laisse passer un écart ; Enterprise COBOL peut le refuser."""
+    GnuCOBOL laisse passer un écart ; Enterprise COBOL peut le refuser.
+    Norme 3.7 : BLOCK CONTAINS 0 est exigé dans chaque FD."""
     source = (RACINE / "src" / "batch" / f"{programme}.cbl").read_text(encoding="utf-8")
-    fichiers = re.findall(r"FD +(\S+) +RECORDING MODE IS F +RECORD CONTAINS (\d+) CHARACTERS\.\s+"
+    fichiers = re.findall(r"FD +(\S+) +RECORDING MODE IS F +BLOCK CONTAINS 0 RECORDS\s+"
+                          r"RECORD CONTAINS (\d+) CHARACTERS\.\s+"
                           r"(?:COPY (\w+)\.|01 +\S+ +PIC X\((\d+)\)\.)", source)
     assert len(fichiers) == source.count(" FD ")
     for nom, declaree, copybook, zone in fichiers:
         reelle = e.longueur(e.DISPOSITIONS[copybook]) if copybook else int(zone)
         assert int(declaree) == reelle, nom
+
+
+@pytest.mark.parametrize("module", ["VIRBIC", "VIRCAR", "VIRIBAN", "VIRMNT"])
+def test_codes_retour_nommes_dans_les_sous_programmes(module):
+    """Norme 2.1 et section 1 : un code retour se pose par son niveau 88, déclaré
+    dans le copybook d'interface, et le préfixe LS- est interdit."""
+    source = (RACINE / "src" / "cobol" / f"{module}.cbl").read_text(encoding="utf-8")
+    code = "\n".join(ligne for ligne in source.splitlines() if ligne[6:7] != "*")
+    assert re.findall(r"\b\w+-RC\b", code) == []
+    assert re.findall(r"\bLS-\w+", code) == []
 
 
 @pytest.mark.regle("RG-21")
