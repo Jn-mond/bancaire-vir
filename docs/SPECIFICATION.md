@@ -73,16 +73,16 @@ Le XML reste aux deux extrémités, dans des adaptateurs Python. Les règles mé
 
 ```mermaid
 flowchart TD
-    P["Remise pain.001"] --> S10["STEP010 VIRADPIN<br/>schéma, totaux, BIC"]
+    P["Remise pain.001"] --> S10["STEP010 PGVIRADE<br/>schéma, totaux, BIC"]
     S10 --> S20["STEP020 SORT<br/>entrepôt, puis remise du jour"]
     A[("Entrepôt de la veille")] --> S20
-    S20 --> S30["STEP030 VIRCTL<br/>contrôles et dates"]
-    S30 --> S40["STEP040 VIRIMP<br/>compte, provision, débit"]
-    S40 --> S45["STEP045 VIRPUR<br/>purge et archive"]
-    S45 --> S50["STEP050 VIRBCL<br/>bouclage"]
+    S20 --> S30["STEP030 PGVIRCTL<br/>contrôles et dates"]
+    S30 --> S40["STEP040 PGVIRIMP<br/>compte, provision, débit"]
+    S40 --> S45["STEP045 PGVIRPUR<br/>purge et archive"]
+    S45 --> S50["STEP050 PGVIRBCL<br/>bouclage"]
     S50 -->|"tout est juste"| S60["STEP060 ICETOOL<br/>nouvelle génération"]
     S50 -->|"écart : code 16"| X["Arrêt, rien n'est validé"]
-    S60 --> S70["STEP070 VIRADPAC<br/>messages de sortie"]
+    S60 --> S70["STEP070 PGVIRADS<br/>messages de sortie"]
     S70 --> C["pacs.008 vers la compensation"]
     S70 --> R["pain.002 vers le client"]
 ```
@@ -91,18 +91,18 @@ flowchart TD
 
 | Étape | Programme | Rôle |
 | --- | --- | --- |
-| STEP010 | VIRADPIN | pain.001 → VIRTRN. Applique RG-01, RG-03 et RG-22 (et RG-04, RG-11, RG-13 par le schéma). Transmet le nombre et le total reçus |
+| STEP010 | PGVIRADE | pain.001 → VIRTRN. Applique RG-01, RG-03 et RG-22 (et RG-04, RG-11, RG-13 par le schéma). Transmet le nombre et le total reçus |
 | STEP020 | SORT | Virements entreposés, puis remise du jour. Les entreposés portent l'origine E |
-| STEP030 | VIRCTL | RG-02, RG-05 à RG-08, RG-10 à RG-14, RG-16, RG-17. Oriente vers l'imputation ou l'entrepôt |
-| STEP040 | VIRIMP | RG-08 (compte tenu), RG-09, RG-15. Débite et écrit l'historique |
-| STEP045 | VIRPUR | Garde les virements utiles à RG-14, archive les autres |
-| STEP050 | VIRBCL | Bouclage RG-20 |
+| STEP030 | PGVIRCTL | RG-02, RG-05 à RG-08, RG-10 à RG-14, RG-16, RG-17. Oriente vers l'imputation ou l'entrepôt |
+| STEP040 | PGVIRIMP | RG-08 (compte tenu), RG-09, RG-15. Débite et écrit l'historique |
+| STEP045 | PGVIRPUR | Garde les virements utiles à RG-14, archive les autres |
+| STEP050 | PGVIRBCL | Bouclage RG-20 |
 | STEP060 | ICETOOL | Crée la nouvelle génération des fichiers permanents, seulement si tout est juste |
-| STEP070 | VIRADPAC | RG-18 et RG-19 : pacs.008 et pain.002 |
+| STEP070 | PGVIRADS | RG-18 et RG-19 : pacs.008 et pain.002 |
 
 Sur le poste, dans Docker et en intégration continue, ces étapes sont enchaînées par `virsepa.chaine` (Python). Le JCL est une référence, jamais exécutée sur z/OS (ADR 0005).
 
-Les contrôles unitaires sont des sous-programmes sans accès fichier : VIRIBAN (IBAN), VIRBIC (BIC), VIRMNT (montant), VIRCAR (jeu de caractères).
+Les contrôles unitaires sont des sous-programmes sans accès fichier : SPVIRIBA (IBAN), SPVIRBIC (BIC), SPVIRMNT (montant), SPVIRCAR (jeu de caractères).
 
 ### Codes retour
 
@@ -128,10 +128,10 @@ Une table pleine rend 12 : aucun enregistrement n'est ignoré.
 
 | Table en mémoire | Capacité | Programme |
 | --- | --- | --- |
-| Table des jours du calendrier | 4 000 | VIRCTL |
-| Table des remises reçues sur la période de RG-02 | 5 000 | VIRCTL |
-| Table des virements comparés par RG-14 | 20 000 | VIRCTL |
-| Table des comptes | 20 000 | VIRIMP |
+| Table des jours du calendrier | 4 000 | PGVIRCTL |
+| Table des remises reçues sur la période de RG-02 | 5 000 | PGVIRCTL |
+| Table des virements comparés par RG-14 | 20 000 | PGVIRCTL |
+| Table des comptes | 20 000 | PGVIRIMP |
 
 ## 5. Règles de gestion
 
@@ -144,14 +144,14 @@ Vingt-deux règles, chacune rattachée à sa source. « Choix projet » signale 
 | RG-03 | Lot | NbOfTxs et CtrlSum égaux au nombre et à la somme des virements, pour chaque lot et pour la remise | Rejet du lot, ou de la remise si l'écart est dans l'en-tête : AM18 (nombre), AM10 (somme) | R2, R10 ; rejet du lot : choix projet |
 | RG-04 | Lot | PmtMtd = TRF ; SvcLvl = SEPA ; ChrgBr = SLEV s'il est présent. Assuré par le schéma | Rejet de la remise, FF01 | R2, ADR 0004 |
 | RG-05 | Virement | Devise EUR uniquement | AM03 | R1 § 2.4, R2, R10 |
-| RG-06 | Virement | Montant de 0,01 à 999 999 999,99 euros, deux décimales au plus. Assuré par le schéma ; VIRMNT en seconde barrière | Rejet de la remise, FF01. Seconde barrière : AM01 si zéro, AM02 au-delà du maximum, FF01 au-delà de deux décimales | R1 AT-T002, R2, R10 ; FF01 : choix projet |
+| RG-06 | Virement | Montant de 0,01 à 999 999 999,99 euros, deux décimales au plus. Assuré par le schéma ; SPVIRMNT en seconde barrière | Rejet de la remise, FF01. Seconde barrière : AM01 si zéro, AM02 au-delà du maximum, FF01 au-delà de deux décimales | R1 AT-T002, R2, R10 ; FF01 : choix projet |
 | RG-07 | Virement | IBAN du bénéficiaire valide : pays du registre, longueur et structure du pays, clé ISO 7064 MOD 97-10 | AC01 | R1 § 4.3.1 et § 5.7, R5, R3 |
 | RG-08 | Virement | IBAN du donneur d'ordre valide (mêmes contrôles) et tenu par la banque | AC01 | R1 AT-D001, R5, R3 |
 | RG-09 | Virement | Compte du donneur d'ordre ouvert et non bloqué | AC04 (clos), AC06 (bloqué) | R3 pour les définitions ; R2 § 2.2.2 autorise ces codes |
-| RG-10 | Virement | BIC, s'il est fourni, de 8 ou 11 caractères au format ISO 9362. Assuré par le schéma ; VIRBIC en seconde barrière | Rejet de la remise, FF01. Seconde barrière : RC01 | R2 § 1.5.1, R3 |
-| RG-11 | Virement | Noms du donneur d'ordre et du bénéficiaire présents, 70 caractères au plus. Assuré par le schéma ; VIRCTL en seconde barrière | Rejet de la remise, FF01. Seconde barrière : RR02 (donneur d'ordre), RR03 (bénéficiaire) | R2, R3 |
+| RG-10 | Virement | BIC, s'il est fourni, de 8 ou 11 caractères au format ISO 9362. Assuré par le schéma ; SPVIRBIC en seconde barrière | Rejet de la remise, FF01. Seconde barrière : RC01 | R2 § 1.5.1, R3 |
+| RG-11 | Virement | Noms du donneur d'ordre et du bénéficiaire présents, 70 caractères au plus. Assuré par le schéma ; PGVIRCTL en seconde barrière | Rejet de la remise, FF01. Seconde barrière : RR02 (donneur d'ordre), RR03 (bénéficiaire) | R2, R3 |
 | RG-12 | Virement | Jeu de caractères latin restreint dans les références, les noms, le motif et chaque zone d'adresse. Une référence ne commence ni ne finit par « / » et ne contient pas « // » | FF01 | R2 § 1.4 ; FF01 : choix projet ; ADR 0009 |
-| RG-13 | Virement | EndToEndId présent, 35 caractères au plus ; un seul motif non structuré, 140 caractères au plus. Longueurs assurées par le schéma ; VIRCTL refuse aussi un EndToEndId fait d'espaces | FF01, pour la remise ou pour le virement | R1 AT-T009 et AT-T014, R2 |
+| RG-13 | Virement | EndToEndId présent, 35 caractères au plus ; un seul motif non structuré, 140 caractères au plus. Longueurs assurées par le schéma ; PGVIRCTL refuse aussi un EndToEndId fait d'espaces | FF01, pour la remise ou pour le virement | R1 AT-T009 et AT-T014, R2 |
 | RG-14 | Virement | Pas de doublon : même compte débité, EndToEndId, montant et IBAN du bénéficiaire déjà acceptés dans la période de recherche, dans l'entrepôt ou plus tôt dans la même remise | AM05 | R3 ; critères et durée : choix projet, ADR 0006 et 0008 |
 | RG-15 | Imputation | Solde disponible (solde + découvert autorisé) supérieur ou égal au montant. Les virements entreposés sont débités avant la remise du jour, les plus anciens d'abord ; dans une remise, l'ordre est celui du fichier | AM04 | R10, R2 § 2.2.2 ; ordre : choix projet, ADR 0012 |
 | RG-16 | Dates | Date demandée passée ou du jour : exécution le jour de traitement. Jour non ouvrable de T2 : jour ouvrable suivant. Date future : entreposage. Date au-delà de l'horizon : rejet | DT01 (horizon dépassé) | R1 § 4.2.1, R8, R13 ; entreposage et horizon : choix projet, ADR 0006 |
@@ -167,10 +167,10 @@ Vingt-deux règles, chacune rattachée à sa source. « Choix projet » signale 
 Un virement reçoit un seul code : celui de la première règle non respectée, dans l'ordre où la chaîne les applique.
 
 1. **Adaptateur d'entrée** : RG-01, RG-03, RG-22.
-2. **VIRCTL** : RG-02 pour la remise, puis pour chaque virement RG-05, RG-06, RG-07, RG-08 (format), RG-10, RG-11, RG-12, RG-13, RG-14, RG-16, RG-17.
-3. **VIRIMP** : RG-08 (compte tenu), RG-09, RG-15.
+2. **PGVIRCTL** : RG-02 pour la remise, puis pour chaque virement RG-05, RG-06, RG-07, RG-08 (format), RG-10, RG-11, RG-12, RG-13, RG-14, RG-16, RG-17.
+3. **PGVIRIMP** : RG-08 (compte tenu), RG-09, RG-15.
 
-Un virement entreposé repasse chaque jour tous les contrôles de VIRCTL, sauf RG-02 et RG-14, faits à sa réception.
+Un virement entreposé repasse chaque jour tous les contrôles de PGVIRCTL, sauf RG-02 et RG-14, faits à sa réception.
 
 ### Précisions
 
@@ -230,28 +230,28 @@ Les dispositions sont définies une seule fois, dans `src/python/virsepa/enregis
 
 | Copybook | Longueur | Contenu |
 | --- | --- | --- |
-| VIRTRN | 2 000 | Un virement, avec les données de sa remise et de son lot |
-| VIRREJ | 200 | Un rejet : références d'origine, niveau (F fichier, L lot, T virement), code ISO, règle, montant, nombre, origine, compte débité |
-| VIRCPT | 150 | Un compte : IBAN, statut (O ouvert, C clos, B bloqué), solde, découvert autorisé, titulaire. Trié par IBAN |
-| VIRHIS | 200 | Un virement imputé : références, comptes, montant, solde avant et après, dates |
-| VIRMSG | 80 | Une remise déjà reçue : MsgId, émetteur, date de réception |
-| VIRRCU | 100 | La remise du jour : MsgId, émetteur, nombre et total reçus |
-| VIRCAL | 10 | Un jour du calendrier, ouvrable ou non |
-| VIRPRM | 80 | Les paramètres du jour |
+| CPVIRTRN | 2 000 | Un virement, avec les données de sa remise et de son lot |
+| CPVIRREJ | 200 | Un rejet : références d'origine, niveau (F fichier, L lot, T virement), code ISO, règle, montant, nombre, origine, compte débité |
+| CPVIRCPT | 150 | Un compte : IBAN, statut (O ouvert, C clos, B bloqué), solde, découvert autorisé, titulaire. Trié par IBAN |
+| CPVIRHIS | 200 | Un virement imputé : références, comptes, montant, solde avant et après, dates |
+| CPVIRMSG | 80 | Une remise déjà reçue : MsgId, émetteur, date de réception |
+| CPVIRRCU | 100 | La remise du jour : MsgId, émetteur, nombre et total reçus |
+| CPVIRCAL | 10 | Un jour du calendrier, ouvrable ou non |
+| CPVIRPRM | 80 | Les paramètres du jour |
 
 ### Fichiers permanents (une génération)
 
 | Fichier | Copybook | Contenu |
 | --- | --- | --- |
-| VIRCPT | VIRCPT | Comptes des donneurs d'ordre |
-| VIRHIS | VIRHIS | Virements imputés, sur la période de RG-14 |
-| VIRHISA | VIRHIS | Virements sortis de l'historique ce jour-là. **Archive légale : à conserver** (R12, ADR 0011) |
-| VIRMSG | VIRMSG | Remises reçues, sur la période de RG-02 |
-| VIRATT | VIRTRN | Entrepôt |
-| VIREMI | VIRTRN | Virements émis du jour, entrée de STEP070 |
-| VIRREJ | VIRREJ | Rejets du jour, entrée de STEP070 |
-| VIRCAL | VIRCAL | Calendrier de T2, un enregistrement par jour, sans trou |
-| VIRPRM | VIRPRM | Paramètres |
+| VIRCPT | CPVIRCPT | Comptes des donneurs d'ordre |
+| VIRHIS | CPVIRHIS | Virements imputés, sur la période de RG-14 |
+| VIRHISA | CPVIRHIS | Virements sortis de l'historique ce jour-là. **Archive légale : à conserver** (R12, ADR 0011) |
+| VIRMSG | CPVIRMSG | Remises reçues, sur la période de RG-02 |
+| VIRATT | CPVIRTRN | Entrepôt |
+| VIREMI | CPVIRTRN | Virements émis du jour, entrée de STEP070 |
+| VIRREJ | CPVIRREJ | Rejets du jour, entrée de STEP070 |
+| VIRCAL | CPVIRCAL | Calendrier de T2, un enregistrement par jour, sans trou |
+| VIRPRM | CPVIRPRM | Paramètres |
 
 S'y ajoute l'annuaire des banques `data/ref/VIRBQE.csv` (IBAN → BIC), fichier de référence hors génération.
 
@@ -362,7 +362,7 @@ La correspondance entre règles et tests est dans la [matrice de traçabilité](
 | Besoin | Outil |
 | --- | --- |
 | Compilation COBOL | GnuCOBOL 3.x, `-std=ibm-strict -Wall -debug` ; un avertissement fait échouer la construction |
-| Tests unitaires COBOL | Programmes de test natifs, suffixe UT |
+| Tests unitaires COBOL | Programmes de test natifs, préfixe UT |
 | Critères d'acceptation | behave, Gherkin en français |
 | Tests de propriétés et de la chaîne | pytest, Hypothesis |
 | Adaptateurs ISO 20022 | Python 3.13, lxml |
@@ -376,9 +376,9 @@ Critères de qualité : aucun avertissement de compilation ; toutes les règles 
 | Lot | Contenu | Version |
 | --- | --- | --- |
 | 0 | Dossier de spécifications 1.0 | — |
-| 1 | Socle, sous-programmes VIRIBAN, VIRBIC, VIRMNT, VIRCAR | 0.1.0 |
+| 1 | Socle, sous-programmes SPVIRIBA, SPVIRBIC, SPVIRMNT, SPVIRCAR | 0.1.0 |
 | 2 | Adaptateur d'entrée, générateur de remises | 0.2.0 |
-| 3 | Moteur VIRCTL, VIRIMP, VIRBCL, chaîne de nuit | 0.3.0 |
+| 3 | Moteur PGVIRCTL, PGVIRIMP, PGVIRBCL, chaîne de nuit | 0.3.0 |
 | 4 | Sorties pacs.008 et pain.002, RG-22 ; puis correctifs | 0.4.0 à 0.4.2 |
 | 5 | Adresse complète, remises retenues, purge et archivage | 0.5.0 |
 | — | Écarts avec ce dossier : RG-12, RG-15, RG-19, RG-20 | 0.5.1 |
@@ -417,16 +417,20 @@ La version 1.0 prévoyait les six premiers travaux. Ils ne sont pas faits.
 | 23/12/2026 | RG-15 | Les virements entreposés passent avant la remise du jour |
 | 23/12/2026 | RG-06 | Un montant nul rejette la remise, FF01 |
 
-Les décisions d'architecture et d'interprétation sont dans les ADR 0001 à 0012.
+Les décisions d'architecture et d'interprétation sont dans les ADR 0001 à 0013.
 
 ### Conventions de nommage
 
 | Objet | Règle | Exemples |
 | --- | --- | --- |
-| Code application | Trigramme, préfixe de tout composant | VIR |
-| Programme | 8 caractères au plus | VIRIBAN, VIRCTL |
-| Copybook de paramètres | Nom du module + suffixe L | VIRIBANL, VIRMNTL |
-| Programme de test | Suffixe UT | VIRIBUT, VIRMNUT |
+| Composant | Type (2) + application (3) + objet (3) : 8 caractères (ADR 0013) | PGVIRCTL |
+| Code application | Trigramme | VIR |
+| Programme principal | PG, lancé par un JCL | PGVIRCTL |
+| Sous-programme | SP, lancé par un `CALL` | SPVIRIBA |
+| Copie d'interface | CP + les 6 caractères du sous-programme | CPVIRIBA |
+| Copie d'enregistrement ou de table | CP + le nom de la donnée | CPVIRTRN, CPVIRIBT |
+| Test unitaire | UT + les 6 caractères du sous-programme testé | UTVIRIBA |
+| Procédure stockée Db2 | PS, réservé | |
 | Fichier z/OS | `<env>.VIR.SCT.<objet>`, qualifiants de 8 caractères au plus, 44 au total | RECE.VIR.SCT.VIRCPT(0) |
 | Environnement | DEVL développement, RECE recette, PROD production | |
 | Job | VIR + type + numéro | VIRJ0100, VIRJ0090 |

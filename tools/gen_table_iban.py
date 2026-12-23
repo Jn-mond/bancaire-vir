@@ -1,4 +1,4 @@
-"""Génère le copybook VIRIBTB (table des formats IBAN par pays).
+"""Génère le copybook CPVIRIBT (table des formats IBAN par pays).
 
 Source des données : registre IBAN publié par SWIFT, autorité
 d'enregistrement de la norme ISO 13616 (référence R5 du dossier de
@@ -7,7 +7,7 @@ iban_registry/generated.json du paquet Python « schwifty », qui reprend
 ce registre. Les territoires qui utilisent le préfixe d'un autre pays
 (GF, RE, JE…) sont écartés : ils ne sont pas des préfixes IBAN.
 
-Usage : python tools/gen_table_iban.py > src/copy/VIRIBTB.cpy
+Usage : python tools/gen_table_iban.py > src/copy/CPVIRIBT.cpy
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ def produire(pays: list[tuple[str, int, str]]) -> str:
     version = metadata.version("schwifty")
     lignes = [
         "      *" + "-" * 64,
-        "      * VIRIBTB - TABLE DES FORMATS IBAN PAR PAYS (ISO 13616)",
+        "      * CPVIRIBT - TABLE DES FORMATS IBAN PAR PAYS (ISO 13616)",
         "      * FICHIER GENERE PAR tools/gen_table_iban.py : NE PAS MODIFIER",
         "      * SOURCE : REGISTRE IBAN SWIFT, VIA SCHWIFTY " + version,
         f"      * {len(pays)} PAYS, TRIES PAR CODE (SEARCH ALL)",

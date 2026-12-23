@@ -16,10 +16,10 @@ COBC      ?= cobc
 COBFLAGS  ?= -std=ibm-strict -Wall -debug -I src/copy
 BUILD     := build
 # Tout source de src/cobol est un sous-programme ; tout source de
-# tests/cobol est un programme de test (suffixe UT) ou un pilote.
+# tests/cobol est un test unitaire (préfixe UT) ou un pilote (préfixe PG).
 MODULES   := $(patsubst src/cobol/%.cbl,$(BUILD)/%.so,$(wildcard src/cobol/*.cbl))
 TESTPGMS  := $(patsubst tests/cobol/%.cbl,$(BUILD)/%,$(wildcard tests/cobol/*.cbl))
-UTPGMS    := $(filter %UT,$(TESTPGMS))
+UTPGMS    := $(filter $(BUILD)/UT%,$(TESTPGMS))
 # Tout source de src/batch est un programme principal de la chaîne
 # (un step du JCL VIRJ0100).
 BATCH     := $(patsubst src/batch/%.cbl,$(BUILD)/%,$(wildcard src/batch/*.cbl))
@@ -75,7 +75,7 @@ ci: lint test trace
 
 # Régénère la table des formats IBAN à partir du registre (voir l'en-tête du script).
 table-iban:
-	python3 tools/gen_table_iban.py > src/copy/VIRIBTB.cpy
+	python3 tools/gen_table_iban.py > src/copy/CPVIRIBT.cpy
 
 # Régénère les copybooks d'enregistrements à partir de leur définition Python.
 copybooks:

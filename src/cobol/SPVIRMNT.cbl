@@ -1,5 +1,5 @@
        IDENTIFICATION DIVISION.
-       PROGRAM-ID. VIRMNT.
+       PROGRAM-ID. SPVIRMNT.
       *----------------------------------------------------------------*
       * BANCAIRE-VIR - CONTROLE DU MONTANT D'UN VIREMENT
       * REGLE   : RG-06
@@ -16,7 +16,7 @@
       *----------------------------------------------------------------*
        DATA DIVISION.
        LINKAGE SECTION.
-       COPY VIRMNTL.
+       COPY CPVIRMNT.
        PROCEDURE DIVISION USING VMT-PARMS.
        0000-PRINCIPAL.
            PERFORM 0100-CONTROLER-MONTANT

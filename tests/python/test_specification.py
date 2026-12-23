@@ -64,8 +64,8 @@ def test_disposition_de_virtrn():
 
 
 def test_longueurs_des_enregistrements():
-    ecrites = {c[0]: int(c[1].replace(" ", "")) for c in lignes(7, r"VIR[A-Z]{3}") if c[1][0].isdigit()}
-    assert ecrites == {nom: e.longueur(dispo) for nom, dispo in e.DISPOSITIONS.items()}
+    ecrites = {c[0]: int(c[1].replace(" ", "")) for c in lignes(7, r"CPVIR[A-Z]{3}")}
+    assert ecrites == {f"CP{nom}": e.longueur(dispo) for nom, dispo in e.DISPOSITIONS.items()}
 
 
 def test_parametres():
@@ -82,7 +82,7 @@ def test_codes_retour():
     assert [int(c[0]) for c in lignes(4, r"\d+")] == list(chaine.CODES_RETOUR)
 
 
-@pytest.mark.parametrize("programme, capacites", [("VIRCTL", {4000, 5000, 20000}), ("VIRIMP", {20000})])
+@pytest.mark.parametrize("programme, capacites", [("PGVIRCTL", {4000, 5000, 20000}), ("PGVIRIMP", {20000})])
 def test_capacites(programme, capacites):
     source = (RACINE / f"src/batch/{programme}.cbl").read_text(encoding="utf-8")
     tables = {int(n) for n in re.findall(r"OCCURS (?:1 TO )?(\d+) TIMES", source)}

@@ -1,5 +1,5 @@
       *----------------------------------------------------------------
-      * VIRTRN - ENREGISTREMENT DE 2000 OCTETS
+      * CPVIRTRN - ENREGISTREMENT DE 2000 OCTETS
       * GENERE PAR python -m virsepa.enregistrements : NE PAS MODIFIER
       * POSITIONS : DOSSIER DE SPECIFICATIONS, SECTION 7
       *----------------------------------------------------------------
@@ -58,7 +58,7 @@
            05 TRN-NOM-FLAG         PIC X(1).
       *    596-596 R REMISE DU JOUR, E SORTIE D'ENTREPOT
            05 TRN-ORIGINE          PIC X(1).
-      *    597-604 DATE D'EXECUTION RETENUE (VIRCTL)
+      *    597-604 DATE D'EXECUTION RETENUE (PGVIRCTL)
            05 TRN-DATE-EXEC        PIC 9(8).
       *    605-608 FORMAT DE L'ENREGISTREMENT
            05 TRN-FORMAT           PIC X(4).

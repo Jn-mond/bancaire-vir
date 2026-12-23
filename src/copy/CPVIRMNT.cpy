@@ -1,5 +1,5 @@
       *----------------------------------------------------------------*
-      * VIRMNTL - PARAMETRES D'APPEL DU SOUS-PROGRAMME VIRMNT
+      * CPVIRMNT - PARAMETRES D'APPEL DU SOUS-PROGRAMME SPVIRMNT
       * BANCAIRE-VIR - CONTROLE DU MONTANT D'UN VIREMENT (RG-06)
       *----------------------------------------------------------------*
        01  VMT-PARMS.

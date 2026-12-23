@@ -1,5 +1,5 @@
        IDENTIFICATION DIVISION.
-       PROGRAM-ID. VIRBIC.
+       PROGRAM-ID. SPVIRBIC.
       *----------------------------------------------------------------*
       * BANCAIRE-VIR - CONTROLE DU FORMAT D'UN BIC
       * REGLE   : RG-10
@@ -29,7 +29,7 @@
        01  L-POS                    PIC 9(2)  COMP.
        01  L-CAR                    PIC X(1).
        LINKAGE SECTION.
-       COPY VIRBICL.
+       COPY CPVIRBIC.
        PROCEDURE DIVISION USING VBC-PARMS.
        0000-PRINCIPAL.
            PERFORM 0100-CONTROLER-BIC

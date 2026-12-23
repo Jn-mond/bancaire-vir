@@ -39,7 +39,7 @@ Une branche part de `main` à jour et ne vit que le temps de sa PR. Avant la fus
 ## 3. Commits et titres de PR
 
 - Format [Conventional Commits](https://www.conventionalcommits.org/fr/v1.0.0/) : type anglais normalisé, portée facultative, description en français.
-  - Exemples : `feat(lot4): sorties pain.002 et pacs.008`, `fix(viriban): clé MOD 97 des IBAN à lettres`, `ci: image Docker vérifiée dans la CI`.
+  - Exemples : `feat(lot4): sorties pain.002 et pacs.008`, `fix(iban): clé MOD 97 des IBAN à lettres`, `ci: image Docker vérifiée dans la CI`.
   - Types : `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `revert`. Un `!` après le type signale une rupture de compatibilité (format d'enregistrement, interface).
 - Première ligne de 72 caractères au plus, puis une ligne vide et le détail si besoin.
 - La fusion se fait par « Squash and merge » : le **titre de la PR** devient le message du commit dans `main`. La CI contrôle donc ce titre (job `titre-pr`). Les commits intermédiaires de la branche sont libres, mais chacun compile.

@@ -1,7 +1,7 @@
        IDENTIFICATION DIVISION.
-       PROGRAM-ID. VIRBCUT.
+       PROGRAM-ID. UTVIRBIC.
       *----------------------------------------------------------------*
-      * BANCAIRE-VIR - TESTS UNITAIRES DU SOUS-PROGRAMME VIRBIC
+      * BANCAIRE-VIR - TESTS UNITAIRES DU SOUS-PROGRAMME SPVIRBIC
       * CONTROLE DU FORMAT BIC (ISO 9362)
       * CHAQUE CAS PORTE LE NUMERO DE LA REGLE QU'IL VERIFIE (RG-10).
       * RETURN-CODE 0 SI TOUS LES CAS PASSENT, 8 SINON.
@@ -87,10 +87,10 @@
            05 UT-NB-OK              PIC 9(4) VALUE 0.
            05 UT-NB-KO              PIC 9(4) VALUE 0.
        01  UT-ECART                 PIC X(1).
-       COPY VIRBICL.
+       COPY CPVIRBIC.
        PROCEDURE DIVISION.
        0000-PRINCIPAL.
-           DISPLAY 'VIRBCUT - TESTS UNITAIRES VIRBIC'
+           DISPLAY 'UTVIRBIC - TESTS UNITAIRES SPVIRBIC'
            PERFORM 1000-EXECUTER-CAS
                VARYING UT-IX FROM 1 BY 1 UNTIL UT-IX > 13
            DISPLAY 'BILAN : ' UT-NB-OK ' REUSSI(S), '
@@ -106,7 +106,7 @@
            MOVE SPACE          TO VBC-PRESENT
            MOVE 99             TO VBC-RC
            MOVE 'XXXX'         TO VBC-CODE-ISO
-           CALL 'VIRBIC' USING VBC-PARMS
+           CALL 'SPVIRBIC' USING VBC-PARMS
            MOVE 'N' TO UT-ECART
            IF VBC-RC NOT = UT-RC (UT-IX)
               OR VBC-CODE-ISO NOT = UT-ISO (UT-IX)

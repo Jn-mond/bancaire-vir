@@ -11,7 +11,7 @@ La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remi
 | 0 | [Dossier de spécifications](docs/SPECIFICATION.md) (22 règles sourcées) | Version 2.0, à jour de la 0.5.1 |
 | 1 | Socle, contrôles unitaires | Terminé : IBAN, BIC, montant, jeu de caractères |
 | 2 | Adaptateur d'entrée pain.001 | Terminé : schéma EPC, nombre et total déclarés, conversion en VIRTRN |
-| 3 | Moteur COBOL VIRCTL, VIRIMP, VIRBCL et chaîne de nuit | Terminé : 19 règles livrées sur 21, reprise sans double débit, bouclage |
+| 3 | Moteur COBOL PGVIRCTL, PGVIRIMP, PGVIRBCL et chaîne de nuit | Terminé : 19 règles livrées sur 21, reprise sans double débit, bouclage |
 | 4 | Sorties pain.002 et pacs.008 | Terminé : comptes rendus des seuls rejets, émission réglée à la date d'exécution, BIC déduit de l'IBAN ; 22 règles livrées sur 22 |
 | 5 | Adresse complète, remises retenues dès leur réception, purge de l'historique avec archivage | Terminé : reprise des versions 0.4.x, bouclage étendu à la purge, 22 règles sur 22 ([rapport](docs/rapports/RAPPORT_LOT5.md)) |
 
@@ -26,13 +26,13 @@ La chaîne joue le rôle de la banque du donneur d'ordre : elle reçoit une remi
 ## Arborescence
 
 ```
-src/batch/        programmes de la chaîne : VIRCTL (contrôle), VIRIMP (imputation),
-                  VIRPUR (purge de l'historique), VIRBCL (bouclage)
-src/cobol/        sous-programmes de contrôle : VIRIBAN (IBAN), VIRBIC (BIC),
-                  VIRMNT (montant), VIRCAR (jeu de caractères)
-src/copy/         copybooks : paramètres d'appel (suffixe L), table IBAN (VIRIBTB),
-                  enregistrements (VIRTRN, VIRREJ, VIRCPT, VIRHIS, VIRMSG, VIRRCU,
-                  VIRCAL, VIRPRM), tous générés
+src/batch/        programmes de la chaîne : PGVIRCTL (contrôle), PGVIRIMP (imputation),
+                  PGVIRPUR (purge de l'historique), PGVIRBCL (bouclage)
+src/cobol/        sous-programmes de contrôle : SPVIRIBA (IBAN), SPVIRBIC (BIC),
+                  SPVIRMNT (montant), SPVIRCAR (jeu de caractères)
+src/copy/         copybooks : paramètres d'appel, table IBAN (CPVIRIBT),
+                  enregistrements (CPVIRTRN, CPVIRREJ, CPVIRCPT, CPVIRHIS, CPVIRMSG,
+                  CPVIRRCU, CPVIRCAL, CPVIRPRM), tous générés
 src/python/       paquet virsepa : adaptateurs ISO 20022 d'entrée (remise) et de
                   sortie (sorties), annuaire des banques, orchestration de la
                   chaîne, calendrier T2, générateur de remises, reprise de
@@ -41,7 +41,7 @@ data/ref/         annuaire synthétique des banques VIRBQE (IBAN -> BIC, RG-22)
 jcl/              JCL de référence pour z/OS (non exécutés) : chaîne VIRJ0100,
                   reprise de l'entrepôt VIRJ0090
 schemas/          schémas XSD de l'EPC utilisés (voir SOURCE.md)
-tests/cobol/      tests unitaires COBOL (suffixe UT), pilotes de test (VIRPILOT, VIRLECTD)
+tests/cobol/      tests unitaires COBOL (préfixe UT), pilotes de test (PGVIRPIL, PGVIRLEC)
 tests/python/     tests de la chaîne, tests de propriétés (Hypothesis)
 specs/            règles (regles.csv) et scénarios Gherkin
 tools/            génération de la table IBAN, matrice de traçabilité
@@ -108,14 +108,14 @@ Les fichiers de chaque journée restent dans `build/demo/<date>/`, ses messages 
 
 | Step | Programme | Rôle |
 | --- | --- | --- |
-| STEP010 | VIRADPIN (Python) | pain.001.001.09 → VIRTRN ; RG-01, RG-03, RG-22 |
+| STEP010 | PGVIRADE (Python) | pain.001.001.09 → VIRTRN ; RG-01, RG-03, RG-22 |
 | STEP020 | tri DFSORT émulé | Virements entreposés, puis remise du jour : les plus anciens passent d'abord (ADR 0012) |
-| STEP030 | VIRCTL | Contrôles RG-02 à RG-17 ; vers l'imputation du jour ou l'entrepôt |
-| STEP040 | VIRIMP | Compte tenu, statut, provision ; débit et historique |
-| STEP045 | VIRPUR | Purge de l'historique : 30 jours gardés pour RG-14, le reste archivé dans `VIRHISA` (ADR 0011) |
-| STEP050 | VIRBCL | Bouclage de la remise reçue, des virements, des comptes, de l'historique et de la purge (RC 16 si faux) |
+| STEP030 | PGVIRCTL | Contrôles RG-02 à RG-17 ; vers l'imputation du jour ou l'entrepôt |
+| STEP040 | PGVIRIMP | Compte tenu, statut, provision ; débit et historique |
+| STEP045 | PGVIRPUR | Purge de l'historique : 30 jours gardés pour RG-14, le reste archivé dans `VIRHISA` (ADR 0011) |
+| STEP050 | PGVIRBCL | Bouclage de la remise reçue, des virements, des comptes, de l'historique et de la purge (RC 16 si faux) |
 | STEP060 | — | Nouvelle génération des fichiers permanents, seulement si tout est juste |
-| STEP070 | VIRADPAC (Python) | pacs.008.001.08 des virements émis (RG-18) ; pain.002.001.10 par remise rejetée (RG-19) |
+| STEP070 | PGVIRADS (Python) | pacs.008.001.08 des virements émis (RG-18) ; pain.002.001.10 par remise rejetée (RG-19) |
 
 Codes retour : 0 normal, 4 rejets présents ou virement réglé en retard, 12 erreur technique, 16 bouclage faux. Tout autre code (programme planté) est traité comme 12 (ADR 0008). Après un incident avant STEP060, on relance le job entier : rien n'est imputé deux fois (ADR 0005). Une date de traitement antérieure au dernier passage est refusée (code 12). Après un incident dans STEP070, on relance cette étape seule : elle relit la génération du jour et redonne les mêmes messages (ADR 0007).
 

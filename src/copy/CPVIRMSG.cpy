@@ -1,5 +1,5 @@
       *----------------------------------------------------------------
-      * VIRMSG - ENREGISTREMENT DE 80 OCTETS
+      * CPVIRMSG - ENREGISTREMENT DE 80 OCTETS
       * GENERE PAR python -m virsepa.enregistrements : NE PAS MODIFIER
       * POSITIONS : DOSSIER DE SPECIFICATIONS, SECTION 7
       *----------------------------------------------------------------

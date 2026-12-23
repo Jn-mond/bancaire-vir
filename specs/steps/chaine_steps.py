@@ -1,6 +1,6 @@
 """Étapes Gherkin du traitement de nuit (lot 3) : elles montent un état
 initial (comptes, calendrier T2, paramètres), déposent une remise et lancent
-la chaîne complète VIRADPIN -> VIRCTL -> VIRIMP -> VIRBCL."""
+la chaîne complète PGVIRADE -> PGVIRCTL -> PGVIRIMP -> PGVIRBCL."""
 
 import shutil
 import sys
@@ -131,7 +131,7 @@ def etape_solde(context, compte, montant):
 @then("le bouclage de la chaîne est juste")
 def etape_bouclage(context):
     assert context.cr.etapes["STEP050"] == 0, context.cr.journal
-    assert "VIRBCL;BOUCLAGE;OK" in context.cr.journal
+    assert "PGVIRBCL;BOUCLAGE;OK" in context.cr.journal
 
 
 @then('le virement "{e2e}" est rejeté avec le code "{code}" et la règle "{regle}"')

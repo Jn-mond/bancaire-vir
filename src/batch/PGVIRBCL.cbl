@@ -1,5 +1,5 @@
        IDENTIFICATION DIVISION.
-       PROGRAM-ID. VIRBCL.
+       PROGRAM-ID. PGVIRBCL.
       *----------------------------------------------------------------*
       * BANCAIRE-VIR - BOUCLAGE DE LA CHAINE (STEP050 DU JOB VIRJ0100)
       *
@@ -68,7 +68,7 @@
        FILE SECTION.
        FD  F-RCU  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 100 CHARACTERS.
-           COPY VIRRCU.
+           COPY CPVIRRCU.
        FD  F-REJA RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 200 CHARACTERS.
        01  REJA-ENR-F               PIC X(200).
@@ -130,10 +130,10 @@
        01  W-STATUT                 PIC X(2).
            88 W-STATUT-OK           VALUE '00'.
            88 W-STATUT-FIN          VALUE '10'.
-       COPY VIRTRN.
-       COPY VIRREJ.
-       COPY VIRCPT.
-       COPY VIRHIS.
+       COPY CPVIRTRN.
+       COPY CPVIRREJ.
+       COPY CPVIRCPT.
+       COPY CPVIRHIS.
       *    PROCHAIN VIREMENT GARDE ET PROCHAIN VIREMENT ARCHIVE
        01  W-HISN-LU                PIC X(200).
        01  W-HISA-LU                PIC X(200).
@@ -188,7 +188,7 @@
               OR FS-HIS NOT = '00' OR FS-HISN NOT = '00'
               OR FS-HISA NOT = '00'
               OR FS-CPT NOT = '00' OR FS-CPTN NOT = '00'
-              DISPLAY 'VIRBCL - ERREUR A L''OUVERTURE DES FICHIERS'
+              DISPLAY 'PGVIRBCL - ERREUR A L''OUVERTURE DES FICHIERS'
               SET W-ERREUR-TECHNIQUE TO TRUE
            ELSE
               PERFORM 1000-TOTALISER-ENTREE
@@ -239,7 +239,7 @@
            PERFORM 9000-VERIFIER-FIN
            MOVE W-ENTREE-NB TO W-NB
            MOVE W-ENTREE-MT TO W-MT
-           DISPLAY 'VIRBCL;ENTREE;' W-NB ';' W-MT.
+           DISPLAY 'PGVIRBCL;ENTREE;' W-NB ';' W-MT.
 
       *    AUCUN ENREGISTREMENT : PAS DE REMISE, OU FICHIER ILLISIBLE
        1100-TOTALISER-RECUS.
@@ -253,7 +253,7 @@
                      ON SIZE ERROR PERFORM 9200-DEPASSEMENT
                  END-ADD
               ELSE
-                 DISPLAY 'VIRBCL - TOTAUX ILLISIBLES DANS VIRRCU'
+                 DISPLAY 'PGVIRBCL - TOTAUX ILLISIBLES DANS VIRRCU'
                  SET W-ERREUR-TECHNIQUE TO TRUE
               END-IF
               READ F-RCU
@@ -263,7 +263,7 @@
            PERFORM 9000-VERIFIER-FIN
            MOVE W-RECU-NB TO W-NB
            MOVE W-RECU-MT TO W-MT
-           DISPLAY 'VIRBCL;RECUS;' W-NB ';' W-MT.
+           DISPLAY 'PGVIRBCL;RECUS;' W-NB ';' W-MT.
 
        1200-TOTALISER-ECARTES.
            READ F-REJA INTO VIRREJ-ENR
@@ -281,7 +281,7 @@
            PERFORM 9000-VERIFIER-FIN
            MOVE W-ECART-NB TO W-NB
            MOVE W-ECART-MT TO W-MT
-           DISPLAY 'VIRBCL;ECARTES;' W-NB ';' W-MT.
+           DISPLAY 'PGVIRBCL;ECARTES;' W-NB ';' W-MT.
 
        1300-TOTALISER-VEILLE.
            READ F-ATTV INTO VIRTRN-ENR
@@ -297,7 +297,7 @@
            PERFORM 9000-VERIFIER-FIN
            MOVE W-VEILLE-NB TO W-NB
            MOVE W-VEILLE-MT TO W-MT
-           DISPLAY 'VIRBCL;VEILLE;' W-NB ';' W-MT.
+           DISPLAY 'PGVIRBCL;VEILLE;' W-NB ';' W-MT.
 
        2000-TOTALISER-EMIS.
            READ F-EMI INTO VIRTRN-ENR
@@ -313,7 +313,7 @@
            PERFORM 9000-VERIFIER-FIN
            MOVE W-EMIS-NB TO W-NB
            MOVE W-EMIS-MT TO W-MT
-           DISPLAY 'VIRBCL;EMIS;' W-NB ';' W-MT.
+           DISPLAY 'PGVIRBCL;EMIS;' W-NB ';' W-MT.
 
        3000-TOTALISER-ENTREPOSES.
            READ F-ATT INTO VIRTRN-ENR
@@ -329,7 +329,7 @@
            PERFORM 9000-VERIFIER-FIN
            MOVE W-ATT-NB TO W-NB
            MOVE W-ATT-MT TO W-MT
-           DISPLAY 'VIRBCL;ENTREPOSES;' W-NB ';' W-MT.
+           DISPLAY 'PGVIRBCL;ENTREPOSES;' W-NB ';' W-MT.
 
        4000-TOTALISER-REJETS.
            READ F-REJC INTO VIRREJ-ENR
@@ -350,7 +350,7 @@
            PERFORM 9000-VERIFIER-FIN
            MOVE W-REJ-NB TO W-NB
            MOVE W-REJ-MT TO W-MT
-           DISPLAY 'VIRBCL;REJETES;' W-NB ';' W-MT.
+           DISPLAY 'PGVIRBCL;REJETES;' W-NB ';' W-MT.
 
        4100-CUMULER-REJET.
            IF REJ-NIVEAU = 'T'
@@ -397,7 +397,7 @@
                  END-ADD
                  PERFORM 4430-LIRE-ARCHIVE
               WHEN OTHER
-                 DISPLAY 'VIRBCL - VIREMENT PERDU PAR LA PURGE '
+                 DISPLAY 'PGVIRBCL - VIREMENT PERDU PAR LA PURGE '
                          HIS-DATE-TRT ' ' HIS-E2E-ID
                  SET W-PURGE-KO TO TRUE
            END-EVALUATE.
@@ -433,19 +433,19 @@
            PERFORM 9000-VERIFIER-FIN
            MOVE W-HISJ-NB TO W-NB
            MOVE W-HISJ-MT TO W-MT
-           DISPLAY 'VIRBCL;HISTORIQUE;' W-NB ';' W-MT.
+           DISPLAY 'PGVIRBCL;HISTORIQUE;' W-NB ';' W-MT.
 
       *    TOUT EST RAPPROCHE : VIRHISN ET VIRHISA DOIVENT ETRE EPUISES
        4600-TERMINER-RAPPROCHEMENT.
            IF W-PURGE-OK AND NOT W-ERREUR-TECHNIQUE
               IF FS-HISN = '00' OR FS-HISA = '00'
-                 DISPLAY 'VIRBCL - VIREMENT AJOUTE PAR LA PURGE'
+                 DISPLAY 'PGVIRBCL - VIREMENT AJOUTE PAR LA PURGE'
                  SET W-PURGE-KO TO TRUE
               END-IF
            END-IF
            MOVE W-ARC-NB TO W-NB
            MOVE W-ARC-MT TO W-MT
-           DISPLAY 'VIRBCL;ARCHIVES;' W-NB ';' W-MT.
+           DISPLAY 'PGVIRBCL;ARCHIVES;' W-NB ';' W-MT.
 
       *----------------------------------------------------------------*
       * COMPTES AVANT ET APRES : LUS EN PARALLELE, MEME IBAN AU MEME
@@ -462,7 +462,7 @@
                  WHEN '00'
                     PERFORM 4710-COMPARER-UN-COMPTE
                  WHEN '10'
-                    DISPLAY 'VIRBCL - COMPTE PERDU ' W-IBAN-AVANT
+                    DISPLAY 'PGVIRBCL - COMPTE PERDU ' W-IBAN-AVANT
                     SET W-COMPTES-KO TO TRUE
                  WHEN OTHER
                     MOVE 'VIRCPTN' TO W-FICHIER
@@ -477,7 +477,7 @@
               PERFORM 9000-VERIFIER-FIN
               PERFORM 4720-VERIFIER-FIN-DES-COMPTES
            END-IF
-           DISPLAY 'VIRBCL;COMPTES;' W-CPT-NB.
+           DISPLAY 'PGVIRBCL;COMPTES;' W-CPT-NB.
 
        4710-COMPARER-UN-COMPTE.
            IF CPT-IBAN = W-IBAN-AVANT
@@ -489,7 +489,7 @@
                   ON SIZE ERROR PERFORM 9200-DEPASSEMENT
               END-SUBTRACT
            ELSE
-              DISPLAY 'VIRBCL - COMPTE INATTENDU ' CPT-IBAN
+              DISPLAY 'PGVIRBCL - COMPTE INATTENDU ' CPT-IBAN
               SET W-COMPTES-KO TO TRUE
            END-IF.
 
@@ -498,7 +498,7 @@
            IF NOT W-ERREUR-TECHNIQUE
               READ F-CPTN INTO VIRCPT-ENR
               IF FS-CPTN = '00'
-                 DISPLAY 'VIRBCL - COMPTE INATTENDU ' CPT-IBAN
+                 DISPLAY 'PGVIRBCL - COMPTE INATTENDU ' CPT-IBAN
                  SET W-COMPTES-KO TO TRUE
               ELSE
                  MOVE 'VIRCPTN' TO W-FICHIER
@@ -514,7 +514,7 @@
        4900-COMPARER-RECEPTION.
            IF W-RELU-NB NOT = W-VEILLE-NB
               OR W-RELU-MT NOT = W-VEILLE-MT
-              DISPLAY 'VIRBCL - ENTREPOT DE LA VEILLE MAL RELU'
+              DISPLAY 'PGVIRBCL - ENTREPOT DE LA VEILLE MAL RELU'
               SET W-RECEPTION-KO TO TRUE
            END-IF
            ADD W-ENTREE-NB TO W-ECART-NB
@@ -531,7 +531,7 @@
            END-ADD
            IF W-ECART-NB NOT = W-RECU-NB
               OR W-ECART-MT NOT = W-RECU-MT
-              DISPLAY 'VIRBCL - REMISE RECUE MAL TRANSMISE'
+              DISPLAY 'PGVIRBCL - REMISE RECUE MAL TRANSMISE'
               SET W-RECEPTION-KO TO TRUE
            END-IF.
 
@@ -559,9 +559,9 @@
                  AND W-PURGE-OK
                  AND W-COMPTES-OK
                  AND W-DEBIT-MT = W-EMIS-MT
-                 DISPLAY 'VIRBCL;BOUCLAGE;OK'
+                 DISPLAY 'PGVIRBCL;BOUCLAGE;OK'
               ELSE
-                 DISPLAY 'VIRBCL;BOUCLAGE;KO'
+                 DISPLAY 'PGVIRBCL;BOUCLAGE;KO'
                  SET W-BOUCLAGE-FAUX TO TRUE
               END-IF
            END-IF.
@@ -576,10 +576,10 @@
            END-IF.
 
        9100-ERREUR-LECTURE.
-           DISPLAY 'VIRBCL - ERREUR DE LECTURE ' W-FICHIER
+           DISPLAY 'PGVIRBCL - ERREUR DE LECTURE ' W-FICHIER
                    ' STATUT ' W-STATUT
            SET W-ERREUR-TECHNIQUE TO TRUE.
 
        9200-DEPASSEMENT.
-           DISPLAY 'VIRBCL - DEPASSEMENT DE CAPACITE D''UN TOTAL'
+           DISPLAY 'PGVIRBCL - DEPASSEMENT DE CAPACITE D''UN TOTAL'
            SET W-ERREUR-TECHNIQUE TO TRUE.

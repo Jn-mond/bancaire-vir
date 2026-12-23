@@ -204,7 +204,7 @@ def test_bic_fourni_par_le_client_dispense_de_l_annuaire():
 
 @pytest.mark.regle("RG-22")
 def test_iban_mal_forme_laisse_au_controle_rg07():
-    """Un IBAN à clé fausse n'est pas jugé ici : VIRCTL le rejettera AC01."""
+    """Un IBAN à clé fausse n'est pas jugé ici : PGVIRCTL le rejettera AC01."""
     remise = remise_type()
     remise.lots[0].transactions[1].iban = "FR1420041010050500013M02607"
     resultat = convertir_remise(remise)
@@ -309,7 +309,7 @@ def test_le_cobol_relit_le_fichier_produit(tmp_path):
     fichier = tmp_path / "VIRTRN.dat"
     fichier.write_bytes(b"".join(e.ecrire(e.VIRTRN, t) for t in resultat.transactions))
     env = {"COB_LIBRARY_PATH": str(RACINE / "build"), "DD_VIRTRN": str(fichier)}
-    sortie = subprocess.run([str(RACINE / "build/VIRLECTD")], env=env, capture_output=True,
+    sortie = subprocess.run([str(RACINE / "build/PGVIRLEC")], env=env, capture_output=True,
                             text=True, check=True).stdout.splitlines()
     assert len(sortie) == 4
     for ligne, t in zip(sortie, resultat.transactions, strict=True):

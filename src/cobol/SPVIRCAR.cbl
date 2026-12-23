@@ -1,5 +1,5 @@
        IDENTIFICATION DIVISION.
-       PROGRAM-ID. VIRCAR.
+       PROGRAM-ID. SPVIRCAR.
       *----------------------------------------------------------------*
       * BANCAIRE-VIR - JEU DE CARACTERES LATIN DE L'EPC
       * REGLE   : RG-12
@@ -29,7 +29,7 @@
        01  L-LONGUEUR               PIC 9(3)  COMP.
        01  L-POS                    PIC 9(3)  COMP.
        LINKAGE SECTION.
-       COPY VIRCARL.
+       COPY CPVIRCAR.
        PROCEDURE DIVISION USING VCR-PARMS.
        0000-PRINCIPAL.
            PERFORM 0100-CONTROLER-TEXTE

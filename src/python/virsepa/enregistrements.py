@@ -1,7 +1,7 @@
 """Dispositions des enregistrements échangés avec le moteur COBOL.
 
 Chaque disposition est définie une seule fois, ici. Les copybooks COBOL
-(src/copy/VIRTRN.cpy, src/copy/VIRREJ.cpy) en sont générés par
+(src/copy/CPVIRTRN.cpy, src/copy/CPVIRREJ.cpy) en sont générés par
 `python -m virsepa.enregistrements`, et l'intégration continue vérifie
 qu'ils sont à jour. Python et COBOL ne peuvent donc pas diverger.
 
@@ -101,7 +101,7 @@ VIRTRN: tuple[Zone, ...] = (
     Zone("TRN-AMT-FLAG", 1, commentaire="D PLUS DE 2 DECIMALES, O DEPASSEMENT"),
     Zone("TRN-NOM-FLAG", 1, commentaire="D/C NOM DONNEUR/BENEF. > 70 CAR."),
     Zone("TRN-ORIGINE", 1, commentaire="R REMISE DU JOUR, E SORTIE D'ENTREPOT"),
-    Zone("TRN-DATE-EXEC", 8, "9", commentaire="DATE D'EXECUTION RETENUE (VIRCTL)"),
+    Zone("TRN-DATE-EXEC", 8, "9", commentaire="DATE D'EXECUTION RETENUE (PGVIRCTL)"),
     Zone("TRN-FORMAT", 4, commentaire="FORMAT DE L'ENREGISTREMENT", constante="0002"),
     *_suite_adresse("DBTR"),
     *_suite_adresse("CDTR"),
@@ -297,7 +297,7 @@ def copybook(nom: str, dispo: tuple[Zone, ...]) -> str:
     """Texte du copybook COBOL de la disposition, colonnes 8 à 72."""
     lignes = [
         "      *" + "-" * 64,
-        f"      * {nom} - ENREGISTREMENT DE {longueur(dispo)} OCTETS",
+        f"      * CP{nom} - ENREGISTREMENT DE {longueur(dispo)} OCTETS",
         "      * GENERE PAR python -m virsepa.enregistrements : NE PAS MODIFIER",
         "      * POSITIONS : DOSSIER DE SPECIFICATIONS, SECTION 7",
         "      *" + "-" * 64,
@@ -322,5 +322,5 @@ def copybook(nom: str, dispo: tuple[Zone, ...]) -> str:
 if __name__ == "__main__":
     racine = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("src/copy")
     for nom, dispo in DISPOSITIONS.items():
-        (racine / f"{nom}.cpy").write_text(copybook(nom, dispo))
-        print(f"{nom}.cpy : {longueur(dispo)} octets")
+        (racine / f"CP{nom}.cpy").write_text(copybook(nom, dispo))
+        print(f"CP{nom}.cpy : {longueur(dispo)} octets")

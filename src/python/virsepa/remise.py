@@ -9,10 +9,10 @@ Règles appliquées ici (dossier de spécifications, section 5) :
   RG-22  un virement « IBAN seul » (sans BIC de la banque du bénéficiaire)
          dont l'IBAN est bien formé mais d'une banque absente de l'annuaire
          est rejeté (RC01) : le pacs.008 exige ce BIC (ADR 0007).
-RG-02 (remise déjà reçue) est jugée par VIRCTL. L'adaptateur lui transmet
+RG-02 (remise déjà reçue) est jugée par PGVIRCTL. L'adaptateur lui transmet
 l'identifiant et l'émetteur de toute remise conforme au schéma, même rejetée
 en entier ici (VIRRCU, ADR 0010), avec le nombre et le total des virements
-reçus : VIRBCL vérifie qu'aucun ne s'est perdu en route (RG-20, ADR 0012).
+reçus : PGVIRBCL vérifie qu'aucun ne s'est perdu en route (RG-20, ADR 0012).
 Les autres règles relèvent du moteur COBOL. L'adaptateur ne décide rien
 d'autre : il transporte les données et signale ce que les zones fixes ne
 peuvent pas porter (TRN-AMT-FLAG, TRN-NOM-FLAG).
@@ -262,9 +262,9 @@ def main(argv: list[str] | None = None) -> int:
         args.virrej.write_bytes(b"".join(r.enregistrement() for r in resultat.rejets))
         args.virrcu.write_bytes(resultat.enregistrement_recue())
     except (OSError, ValueError, etree.LxmlError) as erreur:
-        print(f"VIRADPIN - ERREUR TECHNIQUE : {erreur}", file=sys.stderr)
+        print(f"PGVIRADE - ERREUR TECHNIQUE : {erreur}", file=sys.stderr)
         return 12
-    print(f"VIRADPIN - {len(resultat.transactions)} transaction(s), {len(resultat.rejets)} rejet(s)")
+    print(f"PGVIRADE - {len(resultat.transactions)} transaction(s), {len(resultat.rejets)} rejet(s)")
     return resultat.code_retour
 
 

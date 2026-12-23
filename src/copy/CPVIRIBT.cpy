@@ -1,5 +1,5 @@
       *----------------------------------------------------------------
-      * VIRIBTB - TABLE DES FORMATS IBAN PAR PAYS (ISO 13616)
+      * CPVIRIBT - TABLE DES FORMATS IBAN PAR PAYS (ISO 13616)
       * FICHIER GENERE PAR tools/gen_table_iban.py : NE PAS MODIFIER
       * SOURCE : REGISTRE IBAN SWIFT, VIA SCHWIFTY 2026.11.4
       * 89 PAYS, TRIES PAR CODE (SEARCH ALL)

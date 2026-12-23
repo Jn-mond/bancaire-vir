@@ -1,8 +1,8 @@
 """Purge de l'historique (RG-14, RG-20, ADR 0011).
 
-VIRPUR sépare l'historique : ce qui sert encore à la recherche des doublons
+PGVIRPUR sépare l'historique : ce qui sert encore à la recherche des doublons
 reste dans VIRHIS, le reste part dans l'archive VIRHISA de la génération du
-jour. VIRBCL vérifie qu'aucun virement ne s'est perdu ni n'a changé.
+jour. PGVIRBCL vérifie qu'aucun virement ne s'est perdu ni n'a changé.
 """
 
 from __future__ import annotations
@@ -127,7 +127,7 @@ def test_rien_ne_se_perd_en_plusieurs_mois(passages):
             assert historique(etat) == [ref for le, ref in imputes if (jour - le).days <= 30]
 
 
-# --- VIRPUR et VIRBCL seuls ---------------------------------------------------------
+# --- PGVIRPUR et PGVIRBCL seuls ---------------------------------------------------------
 
 def virement(ref: str, jour: int) -> dict:
     return {"HIS-DATE-TRT": jour, "HIS-MSG-ID": "M", "HIS-E2E-ID": ref, "HIS-DBTR-IBAN": IBAN_DONNEUR,
@@ -147,7 +147,7 @@ def purger(tmp_path):
             fichiers[dd].write_bytes(b"".join(e.ecrire(e.VIRHIS, v) for v in lignes))
         env = dict(os.environ, COB_LIBRARY_PATH=str(RACINE / "build"),
                    **{f"DD_{dd}": str(chemin) for dd, chemin in fichiers.items()})
-        r = subprocess.run([str(RACINE / "build/VIRPUR")], env=env, capture_output=True, text=True)
+        r = subprocess.run([str(RACINE / "build/PGVIRPUR")], env=env, capture_output=True, text=True)
         return (r.returncode, r.stdout + r.stderr, references(fichiers["VIRHISN"].read_bytes()),
                 references(fichiers["VIRHISA"].read_bytes()))
     return lancer_virpur

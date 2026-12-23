@@ -1,4 +1,4 @@
-"""RG-06, RG-10, RG-12 : tests de propriétés des modules VIRMNT, VIRBIC, VIRCAR.
+"""RG-06, RG-10, RG-12 : tests de propriétés des modules SPVIRMNT, SPVIRBIC, SPVIRCAR.
 
 Chaque propriété compare le module COBOL à une référence Python écrite
 directement à partir du texte officiel (expression régulière ou borne),

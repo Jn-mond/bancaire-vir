@@ -1,6 +1,6 @@
 """RG-02 : toute remise lisible est retenue, même rejetée en entier à l'entrée.
 
-L'adaptateur transmet à VIRCTL l'identifiant et l'émetteur de la remise reçue
+L'adaptateur transmet à PGVIRCTL l'identifiant et l'émetteur de la remise reçue
 (fichier VIRRCU, ADR 0010). L'émetteur est le compte débité du premier lot,
 même quand ce lot est rejeté avant le moteur COBOL.
 """
@@ -82,7 +82,7 @@ def test_meme_identifiant_d_un_autre_emetteur(etat, tmp_path):
     lot("L1", IBAN_BLOQUE, tx("A1", "5.00", BANQUE_INCONNUE)),
 ], ids=["lot rejeté", "virements sans banque connue"])
 def test_emetteur_du_premier_lot_meme_rejete(etat, tmp_path, premier):
-    """Le premier lot, d'un autre compte, est écarté avant VIRCTL et le second
+    """Le premier lot, d'un autre compte, est écarté avant PGVIRCTL et le second
     est payé. Le client corrige le premier et renvoie tout, références
     changées : RG-14 ne voit rien, seule RG-02 évite de payer deux fois."""
     cr = lancer(etat, tmp_path, xml(premier, lot("L2", IBAN_DONNEUR, tx("B1", "100.00"))))

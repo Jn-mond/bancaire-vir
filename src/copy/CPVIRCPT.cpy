@@ -1,5 +1,5 @@
       *----------------------------------------------------------------
-      * VIRCPT - ENREGISTREMENT DE 150 OCTETS
+      * CPVIRCPT - ENREGISTREMENT DE 150 OCTETS
       * GENERE PAR python -m virsepa.enregistrements : NE PAS MODIFIER
       * POSITIONS : DOSSIER DE SPECIFICATIONS, SECTION 7
       *----------------------------------------------------------------

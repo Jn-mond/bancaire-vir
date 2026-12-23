@@ -1,4 +1,4 @@
-"""Appel des modules COBOL de contrôle depuis Python, via le pilote VIRPILOT.
+"""Appel des modules COBOL de contrôle depuis Python, via le pilote PGVIRPIL.
 
 Toutes les demandes d'un lot passent dans un seul lancement du pilote :
 une ligne « FONC;donnée » par demande sur l'entrée standard, une ligne
@@ -14,7 +14,7 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[2]
 BUILD = RACINE / "build"
-PILOTE = BUILD / "VIRPILOT"
+PILOTE = BUILD / "PGVIRPIL"
 
 
 @dataclass(frozen=True)
@@ -48,20 +48,20 @@ def _executer(fonction: str, donnees: list[str], largeur: int) -> list[Resultat]
 
 
 def controler(ibans: list[str]) -> list[Resultat]:
-    """RG-07 / RG-08 : contrôle IBAN (VIRIBAN)."""
+    """RG-07 / RG-08 : contrôle IBAN (SPVIRIBA)."""
     return _executer("IBAN", ibans, 34)
 
 
 def controler_bic(bics: list[str]) -> list[Resultat]:
-    """RG-10 : format BIC (VIRBIC)."""
+    """RG-10 : format BIC (SPVIRBIC)."""
     return _executer("BIC ", bics, 11)
 
 
 def controler_montant(montants: list[tuple[str, str]]) -> list[Resultat]:
-    """RG-06 : montant (VIRMNT). Chaque montant = (11 chiffres, indicateur)."""
+    """RG-06 : montant (SPVIRMNT). Chaque montant = (11 chiffres, indicateur)."""
     return _executer("MNT ", [m + i for m, i in montants], 12)
 
 
 def controler_texte(textes: list[str], identifiant: bool = False) -> list[Resultat]:
-    """RG-12 : jeu de caractères (VIRCAR), texte libre ou identifiant."""
+    """RG-12 : jeu de caractères (SPVIRCAR), texte libre ou identifiant."""
     return _executer("CARI" if identifiant else "CARL", textes, 140)

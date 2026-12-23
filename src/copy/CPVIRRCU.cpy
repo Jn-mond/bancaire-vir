@@ -1,5 +1,5 @@
       *----------------------------------------------------------------
-      * VIRRCU - ENREGISTREMENT DE 100 OCTETS
+      * CPVIRRCU - ENREGISTREMENT DE 100 OCTETS
       * GENERE PAR python -m virsepa.enregistrements : NE PAS MODIFIER
       * POSITIONS : DOSSIER DE SPECIFICATIONS, SECTION 7
       *----------------------------------------------------------------

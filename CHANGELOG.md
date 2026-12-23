@@ -4,6 +4,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+Installer le JCL et les programmes ensemble : les programmes ont changé de nom. Aucune reprise de données.
+
+### Modifié
+
+- Noms des composants (ADR 0013) : `PG` programme principal, `SP` sous-programme, `CP` copie, `UT` test unitaire, puis application et objet. Les fichiers, les DD, les jobs et les résultats ne changent pas.
+- Les messages de la chaîne commencent par les nouveaux noms : `VIRBCL;BOUCLAGE;OK` devient `PGVIRBCL;BOUCLAGE;OK`. Adapter une surveillance qui les lit.
+
+### Corrigé
+
+- L'intégration continue compare toutes les copies générées à leur définition. `VIRRCU` était oublié.
+- Un commentaire COBOL dépassait la colonne 72. Un test contrôle désormais la longueur des lignes COBOL et JCL.
+
 ### Documentation
 
 - Dossier de spécifications 2.0 dans le dépôt (`docs/SPECIFICATION.md`), à jour de la version 0.5.1. Un test compare ses tableaux au code : règles, codes de rejet, formats, étapes, capacités.

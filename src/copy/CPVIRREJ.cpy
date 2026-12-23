@@ -1,5 +1,5 @@
       *----------------------------------------------------------------
-      * VIRREJ - ENREGISTREMENT DE 200 OCTETS
+      * CPVIRREJ - ENREGISTREMENT DE 200 OCTETS
       * GENERE PAR python -m virsepa.enregistrements : NE PAS MODIFIER
       * POSITIONS : DOSSIER DE SPECIFICATIONS, SECTION 7
       *----------------------------------------------------------------

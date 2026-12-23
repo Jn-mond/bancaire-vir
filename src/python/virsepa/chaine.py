@@ -2,14 +2,14 @@
 
 Les étapes reprennent celles du JCL de référence (jcl/VIRJ0100.jcl) :
 
-  STEP010  VIRADPIN  remise pain.001 -> VIRTRN du jour (Python)
+  STEP010  PGVIRADE  remise pain.001 -> VIRTRN du jour (Python)
   STEP020  concaténation : entrepôt de la veille, puis VIRTRN du jour
-  STEP030  VIRCTL    contrôles, dates, entreposage (COBOL)
-  STEP040  VIRIMP    imputation sur le fichier des comptes (COBOL)
-  STEP045  VIRPUR    purge de l'historique : gardé ou archivé (COBOL)
-  STEP050  VIRBCL    contrôle de bouclage (COBOL)
+  STEP030  PGVIRCTL    contrôles, dates, entreposage (COBOL)
+  STEP040  PGVIRIMP    imputation sur le fichier des comptes (COBOL)
+  STEP045  PGVIRPUR    purge de l'historique : gardé ou archivé (COBOL)
+  STEP050  PGVIRBCL    contrôle de bouclage (COBOL)
   STEP060  validation : nouvelle génération des fichiers permanents
-  STEP070  VIRADPAC  messages ISO 20022 : pacs.008 et pain.002 (Python)
+  STEP070  PGVIRADS  messages ISO 20022 : pacs.008 et pain.002 (Python)
 
 Les fichiers permanents (comptes, historique, remises reçues, entrepôt,
 calendrier, paramètres) vivent dans des générations G0001, G0002…, comme
@@ -254,25 +254,25 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
         cr.etapes["STEP020"] = 0
 
     if continuer("STEP030"):
-        cr.etapes["STEP030"] = _lancer("VIRCTL", {
+        cr.etapes["STEP030"] = _lancer("PGVIRCTL", {
             "VIRPRM": t["VIRPRM"], "VIRCAL": courant / "VIRCAL.dat", "VIRMSG": courant / "VIRMSG.dat",
             "VIRRCU": t["VIRRCU"], "VIRHIS": courant / "VIRHIS.dat", "VIRTRN": t["VIRTRN"],
             "VIRVAL": t["VIRVAL"],
             "VIRATT": t["VIRATT"], "VIRREJC": t["VIRREJC"], "VIRMSGN": t["VIRMSGN"]}, cr)
 
     if continuer("STEP040"):
-        cr.etapes["STEP040"] = _lancer("VIRIMP", {
+        cr.etapes["STEP040"] = _lancer("PGVIRIMP", {
             "VIRPRM": t["VIRPRM"], "VIRCPT": courant / "VIRCPT.dat", "VIRVAL": t["VIRVAL"],
             "VIRCPTN": t["VIRCPTN"], "VIRHISJ": t["VIRHISJ"], "VIREMI": t["VIREMI"],
             "VIRREJI": t["VIRREJI"]}, cr)
 
     if continuer("STEP045"):
-        cr.etapes["STEP045"] = _lancer("VIRPUR", {
+        cr.etapes["STEP045"] = _lancer("PGVIRPUR", {
             "VIRPRM": t["VIRPRM"], "VIRHIS": courant / "VIRHIS.dat", "VIRHISJ": t["VIRHISJ"],
             "VIRHISN": t["VIRHISN"], "VIRHISA": t["VIRHISA"]}, cr)
 
     if continuer("STEP050"):
-        cr.etapes["STEP050"] = _lancer("VIRBCL", {
+        cr.etapes["STEP050"] = _lancer("PGVIRBCL", {
             "VIRRCU": t["VIRRCU"], "VIRREJA": t["VIRREJA"], "VIRATTV": courant / "VIRATT.dat",
             "VIRTRN": t["VIRTRN"], "VIREMI": t["VIREMI"], "VIRATT": t["VIRATT"],
             "VIRREJC": t["VIRREJC"], "VIRREJI": t["VIRREJI"], "VIRHISJ": t["VIRHISJ"],
@@ -280,7 +280,7 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
             "VIRCPT": courant / "VIRCPT.dat", "VIRCPTN": t["VIRCPTN"]}, cr)
         for ligne in cr.journal:
             morceaux = ligne.split(";")
-            if morceaux[0] == "VIRBCL" and len(morceaux) == 4 and morceaux[2].isdigit():
+            if morceaux[0] == "PGVIRBCL" and len(morceaux) == 4 and morceaux[2].isdigit():
                 cr.bouclage[morceaux[1].lower()] = (int(morceaux[2]), Decimal(int(morceaux[3])) / 100)
 
     # Rejets du jour : adaptateur d'entrée, contrôle, imputation.
@@ -310,9 +310,9 @@ def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, 
         emission = sorties.emettre(dossier / cr.generation, jour, travail / "sorties")
         cr.etapes["STEP070"] = emission.code_retour
         cr.pacs008, cr.pain002 = emission.pacs008, emission.pain002
-        cr.journal += [f"VIRADPAC - {alerte}" for alerte in emission.alertes]
+        cr.journal += [f"PGVIRADS - {alerte}" for alerte in emission.alertes]
         if emission.message:
-            cr.journal.append(f"VIRADPAC - ERREUR : {emission.message}")
+            cr.journal.append(f"PGVIRADS - ERREUR : {emission.message}")
 
     # Sorties du jour.
     cr.rejets = lire(travail / "VIRREJ.dat", e.VIRREJ)

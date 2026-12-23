@@ -9,7 +9,7 @@ créer (VIREMI, virements émis ; VIRREJ, rejets) et produit :
          du lot (niveau L) ou du virement (niveau T) ;
   RG-18  un pacs.008.001.08 des virements émis, adressé au système de
          compensation (règlement CLRG). La date de règlement
-         interbancaire est la date d'exécution retenue par VIRCTL : un jour
+         interbancaire est la date d'exécution retenue par PGVIRCTL : un jour
          ouvrable T2, jamais avant la date demandée, et dans le délai
          d'exécution de la directive (UE) 2015/2366 (fin du jour ouvrable
          suivant le moment de réception, art. 83). La chaîne fait mieux :
@@ -343,11 +343,11 @@ def main(argv: list[str] | None = None) -> int:
     generation, jour, sortie = Path(argv[0]), date.fromisoformat(argv[1]), Path(argv[2])
     resultat = emettre(generation, jour, sortie)
     for alerte in resultat.alertes:
-        print(f"VIRADPAC - {alerte}", file=sys.stderr)
+        print(f"PGVIRADS - {alerte}", file=sys.stderr)
     if resultat.code_retour > 4:
-        print(f"VIRADPAC - ERREUR : {resultat.message}", file=sys.stderr)
+        print(f"PGVIRADS - ERREUR : {resultat.message}", file=sys.stderr)
     else:
-        print(f"VIRADPAC - pacs.008 : {'1' if resultat.pacs008 else '0'}, "
+        print(f"PGVIRADS - pacs.008 : {'1' if resultat.pacs008 else '0'}, "
               f"pain.002 : {len(resultat.pain002)}")
     return resultat.code_retour
 

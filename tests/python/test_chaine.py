@@ -1,7 +1,7 @@
 """Lot 3 : chaîne complète, de la remise pain.001 à l'imputation.
 
 Chaque test monte un état initial (comptes, calendrier T2, paramètres),
-dépose une remise et lance la chaîne VIRADPIN -> VIRCTL -> VIRIMP -> VIRBCL,
+dépose une remise et lance la chaîne PGVIRADE -> PGVIRCTL -> PGVIRIMP -> PGVIRBCL,
 puis vérifie rejets, virements émis, soldes et générations de fichiers.
 Date de traitement de référence : mercredi 2 décembre 2026.
 """
@@ -46,7 +46,7 @@ def test_remise_conforme_imputee_et_emise(etat, tmp_path):
         (Decimal("10000.00"), Decimal("8750.00")), (Decimal("8750.00"), Decimal("8660.10"))]
 
 
-# --- Contrôles VIRCTL -----------------------------------------------------------
+# --- Contrôles PGVIRCTL -----------------------------------------------------------
 
 @pytest.mark.regle("RG-05")
 def test_devise_autre_que_euro_rejetee(etat, tmp_path):
@@ -137,7 +137,7 @@ def test_date_au_dela_de_l_horizon_rejetee(etat, tmp_path):
     assert motifs(cr) == [("T", "DT01", "RG-16")]
 
 
-# --- Imputation VIRIMP -------------------------------------------------------------
+# --- Imputation PGVIRIMP -------------------------------------------------------------
 
 @pytest.mark.regle("RG-08")
 def test_compte_debite_valide_mais_non_tenu(etat, tmp_path):
@@ -211,5 +211,5 @@ def test_bouclage_faux_arrete_la_chaine(etat, tmp_path):
     for dd in ("VIRRCU", "VIRREJA", "VIRTRN", "VIREMI", "VIRATT", "VIRREJC", "VIRREJI", "VIRHISJ",
                "VIRHISN", "VIRHISA", "VIRCPTN"):
         env[f"DD_{dd}"] = str(travail / f"{dd}.dat")
-    rc = subprocess.run([str(RACINE / "build/VIRBCL")], env=env, capture_output=True).returncode
+    rc = subprocess.run([str(RACINE / "build/PGVIRBCL")], env=env, capture_output=True).returncode
     assert rc == 16
