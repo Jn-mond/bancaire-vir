@@ -24,6 +24,7 @@ transmis en variable d'environnement DD_<nom> (convention GnuCOBOL).
 
 from __future__ import annotations
 
+import fcntl
 import os
 import shutil
 import subprocess
@@ -41,12 +42,16 @@ RACINE = Path(__file__).resolve().parents[3]
 # Position (base 0) de TRN-ORIGINE dans VIRTRN.
 POS_ORIGINE = e.positions(e.VIRTRN)["TRN-ORIGINE"][0] - 1
 BUILD = Path(os.environ.get("VIRSEPA_BUILD", RACINE / "build"))
-PERMANENTS = ("VIRCPT", "VIRHIS", "VIRMSG", "VIRATT", "VIRCAL", "VIRPRM")
+PERMANENTS = {"VIRCPT": e.VIRCPT, "VIRHIS": e.VIRHIS, "VIRMSG": e.VIRMSG, "VIRATT": e.VIRTRN,
+              "VIRCAL": e.VIRCAL, "VIRPRM": e.VIRPRM}
+# Seuls codes retour que rendent les programmes de la chaîne.
+CODES_RETOUR = (0, 4, 12, 16)
 
 
 @dataclass
 class CompteRendu:
     travail: Path
+    en_cours: str = "STEP010"
     etapes: dict[str, int] = field(default_factory=dict)
     generation: str | None = None
     emis: list[dict] = field(default_factory=list)
@@ -63,12 +68,10 @@ class CompteRendu:
 
 
 def lire(chemin: Path, dispo) -> list[dict]:
+    """Enregistrements d'un fichier du jour, vide si son étape n'a pas tourné."""
     if not chemin.exists():
         return []
-    donnees, taille = chemin.read_bytes(), e.longueur(dispo)
-    if len(donnees) % taille:
-        raise ValueError(f"{chemin} : {len(donnees)} octets, pas un multiple de {taille}")
-    return [e.lire(dispo, donnees[i:i + taille]) for i in range(0, len(donnees), taille)]
+    return e.lire_fichier(dispo, chemin)
 
 
 def ecrire(chemin: Path, dispo, valeurs: list[dict]) -> None:
@@ -101,23 +104,55 @@ def initialiser(dossier: Path, comptes: list[dict], parametres: dict,
 def _lancer(programme: str, dd: dict[str, Path], cr: CompteRendu) -> int:
     env = dict(os.environ, COB_LIBRARY_PATH=str(BUILD))
     env.update({f"DD_{nom}": str(chemin) for nom, chemin in dd.items()})
-    resultat = subprocess.run([str(BUILD / programme)], env=env, capture_output=True, text=True)
+    resultat = subprocess.run([str(BUILD / programme)], env=env, capture_output=True, text=True,
+                              errors="replace")
     cr.journal += resultat.stdout.splitlines() + resultat.stderr.splitlines()
+    if resultat.returncode not in CODES_RETOUR:
+        # Programme planté : 1 pour une erreur d'exécution COBOL, négatif pour un
+        # signal. Pris tel quel, ce code passerait pour « 4 ou moins ».
+        cr.journal.append(f"{programme} - FIN ANORMALE, CODE {resultat.returncode}")
+        return 12
     return resultat.returncode
 
 
 def executer(dossier: Path, jour: date, remise: bytes | None, travail: Path, xsd: Path,
              arret_avant: str | None = None,
              fin_adresses_non_structurees: date | None = None) -> CompteRendu:
+    """Déroule la chaîne. Tout incident (fichier absent ou abîmé, panne
+    d'écriture, chaîne déjà en cours) rend 12 sur l'étape en cours."""
     travail.mkdir(parents=True, exist_ok=False)
     cr = CompteRendu(travail)
+    try:
+        # Une seule chaîne à la fois sur un même état : deux passages simultanés
+        # partiraient des mêmes soldes. Le système lève le verrou si l'un meurt.
+        with open(dossier / "VERROU", "w") as verrou:
+            try:
+                fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as erreur:
+                raise OSError(f"une chaîne est déjà en cours sur {dossier}") from erreur
+            _derouler(cr, dossier, jour, remise, xsd, arret_avant, fin_adresses_non_structurees)
+    except (OSError, ValueError) as erreur:
+        cr.etapes[cr.en_cours] = 12
+        cr.journal.append(f"{cr.en_cours} - ERREUR : {erreur}")
+    return cr
+
+
+def _derouler(cr: CompteRendu, dossier: Path, jour: date, remise: bytes | None, xsd: Path,
+              arret_avant: str | None, fin_adresses_non_structurees: date | None) -> None:
+    travail = cr.travail
     courant = dossier / generation_courante(dossier)
     t = {nom: travail / f"{nom}.dat" for nom in (
         "VIRTRNR", "VIRREJA", "VIRTRN", "VIRPRM", "VIRVAL", "VIRATT", "VIRREJC", "VIRMSGN",
         "VIRCPTN", "VIRHISJ", "VIREMI", "VIRREJI")}
 
     def continuer(etape: str) -> bool:
-        return etape != arret_avant and cr.code_retour <= 4
+        if etape == arret_avant or cr.code_retour > 4:
+            return False
+        cr.en_cours = etape
+        return True
+
+    for nom, dispo in PERMANENTS.items():
+        e.octets_fichier(dispo, courant / f"{nom}.dat")
 
     # STEP010 : adaptateur d'entrée.
     if remise is None:
@@ -163,7 +198,8 @@ def executer(dossier: Path, jour: date, remise: bytes | None, travail: Path, xsd
     if continuer("STEP050"):
         cr.etapes["STEP050"] = _lancer("VIRBCL", {
             "VIRTRN": t["VIRTRN"], "VIREMI": t["VIREMI"], "VIRATT": t["VIRATT"],
-            "VIRREJC": t["VIRREJC"], "VIRREJI": t["VIRREJI"]}, cr)
+            "VIRREJC": t["VIRREJC"], "VIRREJI": t["VIRREJI"], "VIRHISJ": t["VIRHISJ"],
+            "VIRCPT": courant / "VIRCPT.dat", "VIRCPTN": t["VIRCPTN"]}, cr)
         for ligne in cr.journal:
             morceaux = ligne.split(";")
             if morceaux[0] == "VIRBCL" and len(morceaux) == 4 and morceaux[2].isdigit():
@@ -175,7 +211,7 @@ def executer(dossier: Path, jour: date, remise: bytes | None, travail: Path, xsd
 
     # STEP060 : nouvelle génération, seulement si tout s'est bien passé.
     # Elle range aussi les émis et les rejets du jour, entrées de STEP070.
-    if continuer("STEP060") and "STEP050" in cr.etapes:
+    if "STEP050" in cr.etapes and continuer("STEP060"):
         numero = int(courant.name[1:]) + 1
         nouvelle = dossier / f"G{numero:04d}"
         provisoire = dossier / f"G{numero:04d}.tmp"
@@ -190,6 +226,10 @@ def executer(dossier: Path, jour: date, remise: bytes | None, travail: Path, xsd
             shutil.copyfile(courant / f"{nom}.dat", provisoire / f"{nom}.dat")
         shutil.copyfile(t["VIREMI"], provisoire / "VIREMI.dat")
         shutil.copyfile(travail / "VIRREJ.dat", provisoire / "VIRREJ.dat")
+        # Reste d'une coupure entre le renommage et la bascule : COURANT ne l'a
+        # jamais désignée, et le verrou garantit que personne ne s'en sert.
+        if nouvelle.exists():
+            shutil.rmtree(nouvelle)
         os.replace(provisoire, nouvelle)
         _basculer(dossier, nouvelle.name)
         cr.generation = nouvelle.name
@@ -198,10 +238,11 @@ def executer(dossier: Path, jour: date, remise: bytes | None, travail: Path, xsd
     # STEP070 : messages ISO 20022 (pacs.008 vers la place, pain.002 aux
     # clients), lus dans la génération créée. Seule, l'étape se relance sans
     # rien imputer (sorties.emettre).
-    if continuer("STEP070") and "STEP060" in cr.etapes:
+    if "STEP060" in cr.etapes and continuer("STEP070"):
         emission = sorties.emettre(dossier / cr.generation, jour, travail / "sorties")
         cr.etapes["STEP070"] = emission.code_retour
         cr.pacs008, cr.pain002 = emission.pacs008, emission.pain002
+        cr.journal += [f"VIRADPAC - {alerte}" for alerte in emission.alertes]
         if emission.message:
             cr.journal.append(f"VIRADPAC - ERREUR : {emission.message}")
 
@@ -209,7 +250,6 @@ def executer(dossier: Path, jour: date, remise: bytes | None, travail: Path, xsd
     cr.rejets = lire(travail / "VIRREJ.dat", e.VIRREJ)
     cr.emis = lire(t["VIREMI"], e.VIRTRN)
     cr.entreposes = lire(t["VIRATT"], e.VIRTRN)
-    return cr
 
 
 def _demonstration(dossier: Path) -> int:

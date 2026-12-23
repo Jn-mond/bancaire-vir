@@ -17,6 +17,7 @@ from __future__ import annotations
 import sys
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, Decimal
+from pathlib import Path
 
 SUB = 0x1A
 
@@ -81,7 +82,9 @@ VIRREJ: tuple[Zone, ...] = (
     Zone("REJ-REGLE", 5, commentaire="REGLE DE GESTION, EX. RG-07"),
     Zone("REJ-MONTANT", 15, "9", 2, commentaire="MONTANT REJETE (TRONQUE AU CENTIME)"),
     Zone("REJ-NB-TX", 7, "9", commentaire="NOMBRE DE TRANSACTIONS REJETEES"),
-    Zone("FILLER", 6),
+    Zone("REJ-ORIGINE", 1, commentaire="R REMISE DU JOUR, E SORTIE D'ENTREPOT"),
+    Zone("REJ-DBTR-IBAN", 34, commentaire="COMPTE DEBITE (REJETS T DU MOTEUR)"),
+    Zone("FILLER", 11),
 )
 
 
@@ -145,9 +148,11 @@ def positions(dispo: tuple[Zone, ...]) -> dict[str, tuple[int, int]]:
     return resultat
 
 
-def _octets_texte(texte: str, longueur: int) -> bytes:
-    octets = bytes(ord(c) if ord(c) < 256 else SUB for c in texte[:longueur])
-    return octets.ljust(longueur, b" ")
+def _octets_texte(zone: Zone, texte: str) -> bytes:
+    if len(texte) > zone.longueur:  # jamais de troncature en silence
+        raise ValueError(f"{zone.nom} : {len(texte)} caractères ne tiennent pas en {zone.pic}")
+    octets = bytes(ord(c) if ord(c) < 256 else SUB for c in texte)
+    return octets.ljust(zone.longueur, b" ")
 
 
 def ecrire(dispo: tuple[Zone, ...], valeurs: dict) -> bytes:
@@ -156,7 +161,7 @@ def ecrire(dispo: tuple[Zone, ...], valeurs: dict) -> bytes:
     for z in dispo:
         valeur = valeurs.get(z.nom)
         if z.nature == "X":
-            morceaux.append(_octets_texte(valeur or "", z.longueur))
+            morceaux.append(_octets_texte(z, valeur or ""))
         elif z.nature == "S":
             entier = int((Decimal(valeur or 0) * (10 ** z.decimales)).to_integral_value(ROUND_DOWN))
             chiffres = str(abs(entier))
@@ -170,6 +175,20 @@ def ecrire(dispo: tuple[Zone, ...], valeurs: dict) -> bytes:
                 raise ValueError(f"{z.nom} : {valeur} ne tient pas en {z.pic}")
             morceaux.append(str(entier).zfill(z.longueur).encode("ascii"))
     return b"".join(morceaux)
+
+
+def octets_fichier(dispo: tuple[Zone, ...], chemin: Path) -> bytes:
+    """Contenu d'un fichier. Absent ou coupé en plein enregistrement, c'est
+    une erreur, jamais un fichier vide ou partiel."""
+    donnees, taille = chemin.read_bytes(), longueur(dispo)
+    if len(donnees) % taille:
+        raise ValueError(f"{chemin} : {len(donnees)} octets, pas un multiple de {taille}")
+    return donnees
+
+
+def lire_fichier(dispo: tuple[Zone, ...], chemin: Path) -> list[dict]:
+    donnees, taille = octets_fichier(dispo, chemin), longueur(dispo)
+    return [lire(dispo, donnees[i:i + taille]) for i in range(0, len(donnees), taille)]
 
 
 def lire(dispo: tuple[Zone, ...], octets: bytes) -> dict:
@@ -217,8 +236,6 @@ def copybook(nom: str, dispo: tuple[Zone, ...]) -> str:
 
 
 if __name__ == "__main__":
-    from pathlib import Path
-
     racine = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("src/copy")
     for nom, dispo in DISPOSITIONS.items():
         (racine / f"{nom}.cpy").write_text(copybook(nom, dispo))

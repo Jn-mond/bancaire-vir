@@ -1,18 +1,18 @@
        IDENTIFICATION DIVISION.
        PROGRAM-ID. VIRIMP.
       *----------------------------------------------------------------*
-      * BANCAIRE-VIR - IMPUTATION DES VIREMENTS (STEP040 DU JOB VIRJ0100)
+      * BANCAIRE-VIR - IMPUTATION DES VIREMENTS (STEP040 DE VIRJ0100)
       *
       * ENTREES : VIRPRM  PARAMETRES DU JOUR
       *           VIRCPT  COMPTES DES DONNEURS D'ORDRE, TRIES PAR IBAN
       *           VIRVAL  VIREMENTS CONTROLES PAR VIRCTL
       * SORTIES : VIRCPTN NOUVELLE GENERATION DES COMPTES
       *           VIRHISJ HISTORIQUE DU JOUR (SOLDES AVANT ET APRES)
-      *           VIREMI  VIREMENTS EMIS (ENTREE DE L'ADAPTATEUR PACS.008)
+      *           VIREMI  VIREMENTS EMIS (ENTREE DE STEP070, PACS.008)
       *           VIRREJI REJETS DE L'IMPUTATION
       *
       * REGLES  : RG-08 (COMPTE TENU PAR LA BANQUE), RG-09 (STATUT DU
-      *           COMPTE), RG-15 (PROVISION : SOLDE + DECOUVERT AUTORISE).
+      *           COMPTE), RG-15 (PROVISION : SOLDE + DECOUVERT).
       * CODE RETOUR : 0 SANS REJET, 4 AVEC REJETS, 12 ERREUR TECHNIQUE.
       *----------------------------------------------------------------*
        ENVIRONMENT DIVISION.
@@ -58,10 +58,15 @@
        01  FS-REJ                   PIC X(2).
        01  W-RC                     PIC 9(2) VALUE 0.
            88 W-ERREUR-TECHNIQUE    VALUE 12.
+       01  W-FICHIER                PIC X(8).
+       01  W-STATUT                 PIC X(2).
+           88 W-STATUT-OK           VALUE '00'.
+           88 W-STATUT-FIN          VALUE '10'.
        01  W-DATE-TRT               PIC 9(8).
        01  W-CODE                   PIC X(4).
        01  W-REGLE                  PIC X(5).
        01  W-SOLDE-AVANT            PIC S9(13)V9(2).
+      *    UN CHIFFRE DE PLUS QUE LE SOLDE : SOLDE + DECOUVERT Y TIENT
        01  W-DISPONIBLE             PIC S9(14)V9(2).
       *    COMPTES EN TABLE, CLE CROISSANTE CONTROLEE AU CHARGEMENT
        01  W-NB-CPT                 PIC 9(5) COMP VALUE 0.
@@ -101,11 +106,17 @@
            ELSE
               READ F-PRM
               IF FS-PRM NOT = '00'
-                 DISPLAY 'VIRIMP - PARAMETRES ABSENTS'
+                 DISPLAY 'VIRIMP - VIRPRM ABSENT OU ILLISIBLE '
+                         FS-PRM
                  MOVE 12 TO W-RC
               ELSE
-                 MOVE PRM-DATE-TRT TO W-DATE-TRT
-                 PERFORM 1100-CHARGER-COMPTES
+                 IF PRM-DATE-TRT IS NOT NUMERIC
+                    MOVE 'VIRPRM' TO W-FICHIER
+                    PERFORM 9300-DONNEE-INVALIDE
+                 ELSE
+                    MOVE PRM-DATE-TRT TO W-DATE-TRT
+                    PERFORM 1100-CHARGER-COMPTES
+                 END-IF
               END-IF
            END-IF.
 
@@ -120,24 +131,38 @@
                       AND CPT-IBAN NOT > W-CPT-IBAN (W-NB-CPT)
                     DISPLAY 'VIRIMP - COMPTES NON TRIES ' CPT-IBAN
                     MOVE 12 TO W-RC
+                 WHEN CPT-SOLDE IS NOT NUMERIC
+                   OR CPT-DECOUVERT IS NOT NUMERIC
+                   OR (CPT-STATUT NOT = 'O' AND NOT = 'C'
+                                            AND NOT = 'B')
+                    DISPLAY 'VIRIMP - COMPTE ILLISIBLE ' CPT-IBAN
+                    MOVE 'VIRCPT' TO W-FICHIER
+                    PERFORM 9300-DONNEE-INVALIDE
                  WHEN OTHER
                     ADD 1 TO W-NB-CPT
                     MOVE VIRCPT-ENR TO W-CPT (W-NB-CPT)
               END-EVALUATE
               READ F-CPT
-           END-PERFORM.
+           END-PERFORM
+           MOVE 'VIRCPT' TO W-FICHIER
+           MOVE FS-CPT TO W-STATUT
+           PERFORM 9000-VERIFIER-FIN.
 
        2000-IMPUTER-VIREMENTS.
            READ F-VAL
            PERFORM UNTIL FS-VAL NOT = '00' OR W-ERREUR-TECHNIQUE
               ADD 1 TO W-NB-LUS
-              PERFORM 3000-IMPUTER-UN-VIREMENT
+              IF TRN-AMOUNT IS NUMERIC AND TRN-AMOUNT > 0
+                 PERFORM 3000-IMPUTER-UN-VIREMENT
+              ELSE
+                 MOVE 'VIRVAL' TO W-FICHIER
+                 PERFORM 9300-DONNEE-INVALIDE
+              END-IF
               READ F-VAL
            END-PERFORM
-           IF FS-VAL NOT = '10' AND NOT W-ERREUR-TECHNIQUE
-              DISPLAY 'VIRIMP - ERREUR DE LECTURE VIRVAL ' FS-VAL
-              MOVE 12 TO W-RC
-           END-IF.
+           MOVE 'VIRVAL' TO W-FICHIER
+           MOVE FS-VAL TO W-STATUT
+           PERFORM 9000-VERIFIER-FIN.
 
        3000-IMPUTER-UN-VIREMENT.
            MOVE SPACES TO W-CODE W-REGLE
@@ -186,6 +211,10 @@
            IF NOT W-ERREUR-TECHNIQUE
               MOVE W-CPT-SOLDE (IX-CPT) TO W-SOLDE-AVANT
               SUBTRACT TRN-AMOUNT FROM W-CPT-SOLDE (IX-CPT)
+                 ON SIZE ERROR
+                    MOVE 'VIRCPT' TO W-FICHIER
+                    PERFORM 9300-DONNEE-INVALIDE
+              END-SUBTRACT
               MOVE SPACES               TO VIRHIS-ENR
               MOVE W-DATE-TRT           TO HIS-DATE-TRT
               MOVE TRN-MSG-ID           TO HIS-MSG-ID
@@ -197,7 +226,13 @@
               MOVE W-CPT-SOLDE (IX-CPT) TO HIS-SOLDE-APRES
               MOVE TRN-DATE-EXEC        TO HIS-DATE-EXEC
               WRITE VIRHIS-ENR
+              MOVE 'VIRHISJ' TO W-FICHIER
+              MOVE FS-HISJ TO W-STATUT
+              PERFORM 9100-VERIFIER-ECRITURE
               WRITE EMI-ENR FROM VIRTRN-ENR
+              MOVE 'VIREMI' TO W-FICHIER
+              MOVE FS-EMI TO W-STATUT
+              PERFORM 9100-VERIFIER-ECRITURE
               ADD 1 TO W-NB-EMIS
            END-IF.
 
@@ -213,7 +248,12 @@
               MOVE W-REGLE       TO REJ-REGLE
               MOVE TRN-AMOUNT    TO REJ-MONTANT
               MOVE 1             TO REJ-NB-TX
+              MOVE TRN-ORIGINE   TO REJ-ORIGINE
+              MOVE TRN-DBTR-IBAN TO REJ-DBTR-IBAN
               WRITE VIRREJ-ENR
+              MOVE 'VIRREJI' TO W-FICHIER
+              MOVE FS-REJ TO W-STATUT
+              PERFORM 9100-VERIFIER-ECRITURE
               ADD 1 TO W-NB-REJ
               IF W-RC < 4
                  MOVE 4 TO W-RC
@@ -223,11 +263,56 @@
        8000-TERMINER.
            IF NOT W-ERREUR-TECHNIQUE
               PERFORM VARYING IX-CPT FROM 1 BY 1
-                      UNTIL IX-CPT > W-NB-CPT
+                      UNTIL IX-CPT > W-NB-CPT OR W-ERREUR-TECHNIQUE
                  WRITE CPTN-ENR FROM W-CPT (IX-CPT)
+                 MOVE 'VIRCPTN' TO W-FICHIER
+                 MOVE FS-CPTN TO W-STATUT
+                 PERFORM 9100-VERIFIER-ECRITURE
               END-PERFORM
            END-IF
            DISPLAY 'VIRIMP;LUS;' W-NB-LUS
            DISPLAY 'VIRIMP;EMIS;' W-NB-EMIS
            DISPLAY 'VIRIMP;REJETS;' W-NB-REJ
-           CLOSE F-PRM F-CPT F-VAL F-CPTN F-HISJ F-EMI F-REJ.
+           CLOSE F-PRM F-CPT F-VAL F-CPTN F-HISJ F-EMI F-REJ
+           MOVE 'VIRCPTN' TO W-FICHIER
+           MOVE FS-CPTN TO W-STATUT
+           PERFORM 9200-VERIFIER-FERMETURE
+           MOVE 'VIRHISJ' TO W-FICHIER
+           MOVE FS-HISJ TO W-STATUT
+           PERFORM 9200-VERIFIER-FERMETURE
+           MOVE 'VIREMI' TO W-FICHIER
+           MOVE FS-EMI TO W-STATUT
+           PERFORM 9200-VERIFIER-FERMETURE
+           MOVE 'VIRREJI' TO W-FICHIER
+           MOVE FS-REJ TO W-STATUT
+           PERFORM 9200-VERIFIER-FERMETURE.
+
+      *----------------------------------------------------------------*
+      * CONTROLE DES ENTREES-SORTIES. SEUL LE STATUT 10 TERMINE UNE
+      * LECTURE, SEUL LE STATUT 00 VALIDE UNE ECRITURE : TOUT AUTRE
+      * STATUT REND 12 ET LA CHAINE S'ARRETE SANS RIEN VALIDER.
+      *----------------------------------------------------------------*
+       9000-VERIFIER-FIN.
+           IF NOT W-STATUT-FIN AND NOT W-ERREUR-TECHNIQUE
+              DISPLAY 'VIRIMP - ERREUR DE LECTURE ' W-FICHIER
+                      ' STATUT ' W-STATUT
+              SET W-ERREUR-TECHNIQUE TO TRUE
+           END-IF.
+
+       9100-VERIFIER-ECRITURE.
+           IF NOT W-STATUT-OK
+              DISPLAY 'VIRIMP - ERREUR D''ECRITURE ' W-FICHIER
+                      ' STATUT ' W-STATUT
+              SET W-ERREUR-TECHNIQUE TO TRUE
+           END-IF.
+
+       9200-VERIFIER-FERMETURE.
+           IF NOT W-STATUT-OK AND NOT W-ERREUR-TECHNIQUE
+              DISPLAY 'VIRIMP - ERREUR DE FERMETURE ' W-FICHIER
+                      ' STATUT ' W-STATUT
+              SET W-ERREUR-TECHNIQUE TO TRUE
+           END-IF.
+
+       9300-DONNEE-INVALIDE.
+           DISPLAY 'VIRIMP - DONNEE INVALIDE DANS ' W-FICHIER
+           SET W-ERREUR-TECHNIQUE TO TRUE.

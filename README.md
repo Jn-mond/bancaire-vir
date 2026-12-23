@@ -91,13 +91,13 @@ Une remise de 60 virements est reçue le mercredi 2 décembre 2026 ; la chaîne 
 ```
 02/12/2026 : RC  0  émis  0  entreposés 60  rejetés  0  solde   1450000.00  génération G0002
 03/12/2026 : RC  0  émis 20  entreposés 40  rejetés  0  solde    965856.29  génération G0003
-    message pacs008-20261203.xml
+    message pacs008-20261203-G0003.xml
 04/12/2026 : RC  0  émis 20  entreposés 20  rejetés  0  solde    392754.45  génération G0004
-    message pacs008-20261204.xml
+    message pacs008-20261204-G0004.xml
 07/12/2026 : RC  4  émis 19  entreposés  0  rejetés  1  solde     17527.21  génération G0005
     rejet E2E-00039-02-0020 AM04 RG-15
-    message pacs008-20261207.xml
-    message pain002-20261207-0001.xml
+    message pacs008-20261207-G0005.xml
+    message pain002-20261207-G0005-0001.xml
 ```
 
 Les fichiers de chaque journée restent dans `build/demo/<date>/`, ses messages dans `build/demo/<date>/sorties/`, et l'état permanent dans `build/demo/etat/G000n/`.
@@ -110,11 +110,11 @@ Les fichiers de chaque journée restent dans `build/demo/<date>/`, ses messages 
 | STEP020 | tri DFSORT émulé | Remise du jour + virements entreposés arrivés à échéance |
 | STEP030 | VIRCTL | Contrôles RG-02 à RG-17 ; vers l'imputation du jour ou l'entrepôt |
 | STEP040 | VIRIMP | Compte tenu, statut, provision ; débit et historique |
-| STEP050 | VIRBCL | Bouclage en nombre et en montant (RC 16 si faux) |
+| STEP050 | VIRBCL | Bouclage des virements, des comptes et de l'historique, en nombre et en montant (RC 16 si faux) |
 | STEP060 | — | Nouvelle génération des fichiers permanents, seulement si tout est juste |
 | STEP070 | VIRADPAC (Python) | pacs.008.001.08 des virements émis (RG-18) ; pain.002.001.10 par remise rejetée (RG-19) |
 
-Codes retour : 0 normal, 4 rejets présents, 12 erreur technique, 16 bouclage faux. Après un incident avant STEP060, on relance le job entier : rien n'est imputé deux fois (ADR 0005). Après un incident dans STEP070, on relance cette étape seule : elle relit la génération du jour et redonne les mêmes messages (ADR 0007).
+Codes retour : 0 normal, 4 rejets présents ou virement réglé en retard, 12 erreur technique, 16 bouclage faux. Tout autre code (programme planté) est traité comme 12 (ADR 0008). Après un incident avant STEP060, on relance le job entier : rien n'est imputé deux fois (ADR 0005). Après un incident dans STEP070, on relance cette étape seule : elle relit la génération du jour et redonne les mêmes messages (ADR 0007).
 
 ## Références
 

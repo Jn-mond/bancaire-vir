@@ -56,7 +56,7 @@ Chaque règle porte son origine :
 
 | Contexte | Options | Origine |
 | --- | --- | --- |
-| CI du projet (GnuCOBOL) | `-std=ibm-strict -Wall`, tout avertissement bloque | Projet |
+| CI du projet (GnuCOBOL) | `-std=ibm-strict -Wall -debug`, tout avertissement bloque, contrôles à l'exécution actifs | Projet |
 | Recette sur z/OS (Enterprise COBOL 6) | `SSRANGE` (débordements), `NUMCHECK` (données numériques invalides), `INITCHECK` (zones non initialisées) | Options IBM, choix Projet |
 | Production sur z/OS | `OPT(2)`, `ARCH` et `TUNE` au niveau de la machine, `NOSSRANGE`, `NONUMCHECK` | IBM (guide de performance) |
 
@@ -75,14 +75,12 @@ Les options z/OS sont une cible : le projet n'a encore été compilé sur aucun 
 
 ## 6. État du code existant
 
-Relevé du 23/12/2026, par lecture du code de la version 0.4.0.
+Relevé du 23/12/2026, par lecture du code de la version 0.4.0. Les écarts de priorité 1 (erreur de lecture prise pour une fin de fichier, statut non contrôlé après `WRITE` et `CLOSE`) sont corrigés dans `VIRCTL`, `VIRIMP` et `VIRBCL` : voir l'[ADR 0008](adr/0008-aucun-incident-silencieux.md).
 
 **Conforme** : longueur, première lettre et préfixe de tous les noms de programmes, copybooks, étapes et DD ; `PROGRAM-ID` égal au nom du fichier ; aucun `GO TO`, `ALTER`, `NEXT SENTENCE` ni `PERFORM … THRU` ; `FILE STATUS` déclaré pour chaque fichier et contrôlé à l'ouverture.
 
 | Priorité | Écart | Où | Risque |
 | --- | --- | --- | --- |
-| 1 | Erreur de lecture prise pour une fin de fichier (règle 3.2) | `VIRIMP` : `VIRCPT` ; `VIRCTL` : `VIRCAL`, `VIRMSG`, `VIRHIS` ; `VIRBCL` : les cinq fichiers | Comptes absents de la nouvelle génération, ou doublons non détectés |
-| 1 | Statut non contrôlé après `WRITE` et `CLOSE` (règle 3.1) | `VIRIMP`, `VIRCTL` | Écriture perdue. Le bouclage ne contrôle ni `VIRCPTN`, ni `VIRHISJ`, ni `VIRMSGN` |
 | 2 | `BLOCK CONTAINS 0` absent (règle 3.7) | Toutes les `FD` | Performance sur z/OS |
 | 3 | Codes retour écrits en dur (règle 2.1) | `VIRBIC`, `VIRCAR`, `VIRIBAN`, `VIRMNT` | Écart possible avec le copybook |
 | 3 | Préfixe `LS-` | `VIRBIC`, `VIRCAR`, `VIRIBAN` | Confusion avec la `LINKAGE SECTION` |
