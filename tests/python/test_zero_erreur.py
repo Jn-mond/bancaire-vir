@@ -51,14 +51,14 @@ def rien_n_a_bouge(etat) -> bool:
 
 W, G = "travail", "generation"
 FICHIERS = {
-    "VIRCTL": {"VIRPRM": W, "VIRCAL": G, "VIRMSG": G, "VIRRCU": W, "VIRHIS": G, "VIRTRN": W,
+    "PGVIRCTL": {"VIRPRM": W, "VIRCAL": G, "VIRMSG": G, "VIRRCU": W, "VIRHIS": G, "VIRTRN": W,
                "VIRVAL": W, "VIRATT": W, "VIRREJC": W, "VIRMSGN": W},
-    "VIRIMP": {"VIRPRM": W, "VIRCPT": G, "VIRVAL": W,
+    "PGVIRIMP": {"VIRPRM": W, "VIRCPT": G, "VIRVAL": W,
                "VIRCPTN": W, "VIRHISJ": W, "VIREMI": W, "VIRREJI": W},
-    "VIRBCL": {"VIRRCU": W, "VIRREJA": W, "VIRATTV": G,
+    "PGVIRBCL": {"VIRRCU": W, "VIRREJA": W, "VIRATTV": G,
                "VIRTRN": W, "VIREMI": W, "VIRATT": W, "VIRREJC": W, "VIRREJI": W,
                "VIRCPT": G, "VIRCPTN": W, "VIRHISJ": W, "VIRHIS": G, "VIRHISN": W, "VIRHISA": W},
-    "VIRPUR": {"VIRPRM": W, "VIRHIS": G, "VIRHISJ": W, "VIRHISN": W, "VIRHISA": W},
+    "PGVIRPUR": {"VIRPRM": W, "VIRHIS": G, "VIRHISJ": W, "VIRHISN": W, "VIRHISA": W},
 }
 
 
@@ -100,19 +100,19 @@ def test_poste_sain(poste, programme):
     """Témoin : sans incident, les mêmes fichiers passent."""
     _, lancer_programme = poste
     code, journal = lancer_programme(programme)
-    assert code == (4 if programme in ("VIRCTL", "VIRIMP") else 0), journal
+    assert code == (4 if programme in ("PGVIRCTL", "PGVIRIMP") else 0), journal
 
 
 @pytest.mark.regle("RG-20")
 @pytest.mark.parametrize("programme, dd", [
-    ("VIRCTL", "VIRPRM"), ("VIRCTL", "VIRCAL"), ("VIRCTL", "VIRMSG"), ("VIRCTL", "VIRHIS"),
-    ("VIRCTL", "VIRRCU"),
-    ("VIRCTL", "VIRTRN"), ("VIRIMP", "VIRPRM"), ("VIRIMP", "VIRCPT"), ("VIRIMP", "VIRVAL"),
-    ("VIRBCL", "VIRRCU"),
-    ("VIRBCL", "VIRTRN"), ("VIRBCL", "VIREMI"), ("VIRBCL", "VIRREJC"), ("VIRBCL", "VIRREJI"),
-    ("VIRBCL", "VIRCPT"), ("VIRBCL", "VIRCPTN"), ("VIRBCL", "VIRHISJ"),
-    ("VIRBCL", "VIRHIS"), ("VIRBCL", "VIRHISN"),
-    ("VIRPUR", "VIRPRM"), ("VIRPUR", "VIRHIS"), ("VIRPUR", "VIRHISJ"),
+    ("PGVIRCTL", "VIRPRM"), ("PGVIRCTL", "VIRCAL"), ("PGVIRCTL", "VIRMSG"), ("PGVIRCTL", "VIRHIS"),
+    ("PGVIRCTL", "VIRRCU"),
+    ("PGVIRCTL", "VIRTRN"), ("PGVIRIMP", "VIRPRM"), ("PGVIRIMP", "VIRCPT"), ("PGVIRIMP", "VIRVAL"),
+    ("PGVIRBCL", "VIRRCU"),
+    ("PGVIRBCL", "VIRTRN"), ("PGVIRBCL", "VIREMI"), ("PGVIRBCL", "VIRREJC"), ("PGVIRBCL", "VIRREJI"),
+    ("PGVIRBCL", "VIRCPT"), ("PGVIRBCL", "VIRCPTN"), ("PGVIRBCL", "VIRHISJ"),
+    ("PGVIRBCL", "VIRHIS"), ("PGVIRBCL", "VIRHISN"),
+    ("PGVIRPUR", "VIRPRM"), ("PGVIRPUR", "VIRHIS"), ("PGVIRPUR", "VIRHISJ"),
 ])
 def test_fichier_coupe_en_plein_enregistrement(poste, programme, dd):
     chemin, lancer_programme = poste
@@ -128,17 +128,17 @@ def test_fichier_coupe_en_plein_enregistrement(poste, programme, dd):
 def test_debut_d_enregistrement_seul_refuse(poste, dd):
     """Ces fichiers sont vides ce jour-là : un reste d'écriture n'est pas un vide."""
     chemin, lancer_programme = poste
-    assert chemin("VIRBCL", dd).read_bytes() == b""
-    chemin("VIRBCL", dd).write_bytes(b"X" * 50)
-    code, journal = lancer_programme("VIRBCL")
+    assert chemin("PGVIRBCL", dd).read_bytes() == b""
+    chemin("PGVIRBCL", dd).write_bytes(b"X" * 50)
+    code, journal = lancer_programme("PGVIRBCL")
     assert code == 12 and dd in journal, journal
 
 
 @pytest.mark.regle("RG-20")
 @pytest.mark.parametrize("programme, taille_maxi, dd", [
-    ("VIRCTL", 700, "VIRVAL"), ("VIRCTL", 100, "VIRVAL"),
-    ("VIRIMP", 300, "VIREMI"), ("VIRIMP", 100, "VIRHISJ"),
-    ("VIRPUR", 100, "VIRHISN"), ("VIRPUR", 300, "VIRHISN"),
+    ("PGVIRCTL", 700, "VIRVAL"), ("PGVIRCTL", 100, "VIRVAL"),
+    ("PGVIRIMP", 300, "VIREMI"), ("PGVIRIMP", 100, "VIRHISJ"),
+    ("PGVIRPUR", 100, "VIRHISN"), ("PGVIRPUR", 300, "VIRHISN"),
 ])
 def test_disque_plein(poste, programme, taille_maxi, dd):
     _, lancer_programme = poste
@@ -149,13 +149,13 @@ def test_disque_plein(poste, programme, taille_maxi, dd):
 
 @pytest.mark.regle("RG-21")
 def test_virtrn_d_un_autre_format(poste):
-    """VIRCTL refuse lui-même un enregistrement sans la marque de format : lu
+    """PGVIRCTL refuse lui-même un enregistrement sans la marque de format : lu
     de travers, un virement partirait avec les données d'un autre."""
     chemin, lancer_programme = poste
-    virtrn, taille = chemin("VIRCTL", "VIRTRN"), e.longueur(e.VIRTRN)
+    virtrn, taille = chemin("PGVIRCTL", "VIRTRN"), e.longueur(e.VIRTRN)
     octets = virtrn.read_bytes()
     virtrn.write_bytes(octets[:taille + 604] + b"    " + octets[taille + 608:])
-    code, journal = lancer_programme("VIRCTL")
+    code, journal = lancer_programme("PGVIRCTL")
     assert code == 12 and "VIRTRN" in journal, journal
 
 
@@ -163,9 +163,9 @@ def test_virtrn_d_un_autre_format(poste):
 @pytest.mark.parametrize("fois", [0, 2])
 def test_une_seule_remise_du_jour(poste, fois):
     chemin, lancer_programme = poste
-    fichier = chemin("VIRCTL", "VIRRCU")
+    fichier = chemin("PGVIRCTL", "VIRRCU")
     fichier.write_bytes(fichier.read_bytes() * fois)
-    code, journal = lancer_programme("VIRCTL")
+    code, journal = lancer_programme("PGVIRCTL")
     assert code == 12 and "VIRRCU" in journal, journal
 
 
@@ -173,55 +173,55 @@ def test_une_seule_remise_du_jour(poste, fois):
 def test_disque_plein_sur_les_rejets_puis_la_liste_des_remises(poste):
     """Aucun virement accepté : les premières écritures sont un rejet, puis VIRMSGN."""
     chemin, lancer_programme = poste
-    virtrn = chemin("VIRCTL", "VIRTRN")
+    virtrn = chemin("PGVIRCTL", "VIRTRN")
     taille = e.longueur(e.VIRTRN)
     usd = virtrn.read_bytes()[2 * taille:3 * taille]
     virtrn.write_bytes(usd)
-    code, journal = lancer_programme("VIRCTL", 100)
+    code, journal = lancer_programme("PGVIRCTL", 100)
     assert code == 12 and "VIRREJC" in journal, journal
     virtrn.write_bytes(b"")
-    code, journal = lancer_programme("VIRCTL", 40)
+    code, journal = lancer_programme("PGVIRCTL", 40)
     assert code == 12 and "VIRMSGN" in journal, journal
 
 
 @pytest.mark.regle("RG-20")
 def test_disque_plein_sur_l_archive(poste):
     chemin, lancer_programme = poste
-    virhis = chemin("VIRPUR", "VIRHIS")
+    virhis = chemin("PGVIRPUR", "VIRHIS")
     virhis.write_bytes(b"20260101" + virhis.read_bytes()[8:])
-    code, journal = lancer_programme("VIRPUR", 100)
+    code, journal = lancer_programme("PGVIRPUR", 100)
     assert code == 12 and "VIRHISA" in journal, journal
 
 
 @pytest.mark.regle("RG-20")
 def test_disque_plein_sur_les_comptes(poste):
     chemin, lancer_programme = poste
-    chemin("VIRIMP", "VIRVAL").write_bytes(b"")
-    code, journal = lancer_programme("VIRIMP", 300)
+    chemin("PGVIRIMP", "VIRVAL").write_bytes(b"")
+    code, journal = lancer_programme("PGVIRIMP", 300)
     assert code == 12 and "VIRCPTN" in journal, journal
 
 
 @pytest.mark.regle("RG-20")
 @pytest.mark.parametrize("programme, dd, position, octets", [
-    ("VIRCTL", "VIRPRM", 0, b"20261399"),      # date de traitement impossible
-    ("VIRCTL", "VIRPRM", 16, b"   "),          # durée de conservation à blanc
-    ("VIRCTL", "VIRCAL", 0, b"ABCDEFGH"),
-    ("VIRCTL", "VIRCAL", 8, b"?"),             # ni ouvrable ni fermé
-    ("VIRCTL", "VIRMSG", 69, b"00000000"),
-    ("VIRCTL", "VIRRCU", 0, b"AUTRE"),         # remise du jour absente de VIRRCU
-    ("VIRCTL", "VIRRCU", 35, b" " * 34),       # émetteur à blanc
-    ("VIRCTL", "VIRHIS", 0, b"20260231"),
-    ("VIRCTL", "VIRTRN", 595, b"?"),           # origine inconnue : RG-14 serait sautée
-    ("VIRIMP", "VIRPRM", 0, b"        "),
-    ("VIRIMP", "VIRCPT", 36, b"ABC"),          # solde illisible
-    ("VIRIMP", "VIRCPT", 34, b"?"),            # statut inconnu
-    ("VIRIMP", "VIRVAL", 287, b"ABC"),         # montant illisible
-    ("VIRBCL", "VIRRCU", 73, b"ABC"),          # nombre reçu illisible
-    ("VIRBCL", "VIRRCU", 80, b"   "),          # total reçu à blanc
-    ("VIRPUR", "VIRPRM", 0, b"20261399"),
-    ("VIRPUR", "VIRPRM", 19, b"   "),          # durée de recherche à blanc
-    ("VIRPUR", "VIRHIS", 0, b"20260231"),
-    ("VIRPUR", "VIRHIS", 0, b"        "),
+    ("PGVIRCTL", "VIRPRM", 0, b"20261399"),      # date de traitement impossible
+    ("PGVIRCTL", "VIRPRM", 16, b"   "),          # durée de conservation à blanc
+    ("PGVIRCTL", "VIRCAL", 0, b"ABCDEFGH"),
+    ("PGVIRCTL", "VIRCAL", 8, b"?"),             # ni ouvrable ni fermé
+    ("PGVIRCTL", "VIRMSG", 69, b"00000000"),
+    ("PGVIRCTL", "VIRRCU", 0, b"AUTRE"),         # remise du jour absente de VIRRCU
+    ("PGVIRCTL", "VIRRCU", 35, b" " * 34),       # émetteur à blanc
+    ("PGVIRCTL", "VIRHIS", 0, b"20260231"),
+    ("PGVIRCTL", "VIRTRN", 595, b"?"),           # origine inconnue : RG-14 serait sautée
+    ("PGVIRIMP", "VIRPRM", 0, b"        "),
+    ("PGVIRIMP", "VIRCPT", 36, b"ABC"),          # solde illisible
+    ("PGVIRIMP", "VIRCPT", 34, b"?"),            # statut inconnu
+    ("PGVIRIMP", "VIRVAL", 287, b"ABC"),         # montant illisible
+    ("PGVIRBCL", "VIRRCU", 73, b"ABC"),          # nombre reçu illisible
+    ("PGVIRBCL", "VIRRCU", 80, b"   "),          # total reçu à blanc
+    ("PGVIRPUR", "VIRPRM", 0, b"20261399"),
+    ("PGVIRPUR", "VIRPRM", 19, b"   "),          # durée de recherche à blanc
+    ("PGVIRPUR", "VIRHIS", 0, b"20260231"),
+    ("PGVIRPUR", "VIRHIS", 0, b"        "),
 ])
 def test_donnee_corrompue_arrete_le_programme(poste, programme, dd, position, octets):
     chemin, lancer_programme = poste
@@ -248,45 +248,45 @@ def retirer_dernier(fichier: Path, dispo) -> None:
 
 @pytest.mark.regle("RG-20")
 @pytest.mark.parametrize("abimer", [
-    lambda c: retirer_dernier(c("VIRBCL", "VIRCPTN"), e.VIRCPT),
-    lambda c: modifier(c("VIRBCL", "VIRCPTN"), e.VIRCPT, 0, CPT_SOLDE=Decimal("9848.99")),
-    lambda c: modifier(c("VIRBCL", "VIRCPTN"), e.VIRCPT, 1, CPT_IBAN="FR0000000000000000000000000"),
-    lambda c: retirer_dernier(c("VIRBCL", "VIRHISJ"), e.VIRHIS),
-    lambda c: modifier(c("VIRBCL", "VIRHISJ"), e.VIRHIS, 0, HIS_MONTANT=Decimal("99.99")),
+    lambda c: retirer_dernier(c("PGVIRBCL", "VIRCPTN"), e.VIRCPT),
+    lambda c: modifier(c("PGVIRBCL", "VIRCPTN"), e.VIRCPT, 0, CPT_SOLDE=Decimal("9848.99")),
+    lambda c: modifier(c("PGVIRBCL", "VIRCPTN"), e.VIRCPT, 1, CPT_IBAN="FR0000000000000000000000000"),
+    lambda c: retirer_dernier(c("PGVIRBCL", "VIRHISJ"), e.VIRHIS),
+    lambda c: modifier(c("PGVIRBCL", "VIRHISJ"), e.VIRHIS, 0, HIS_MONTANT=Decimal("99.99")),
 ], ids=["compte perdu", "solde faux d'un centime", "compte remplacé", "historique incomplet",
         "historique faux d'un centime"])
 def test_bouclage_des_comptes_et_de_l_historique(poste, abimer):
     chemin, lancer_programme = poste
     abimer(chemin)
-    code, journal = lancer_programme("VIRBCL")
+    code, journal = lancer_programme("PGVIRBCL")
     assert code == 16, journal
     assert "BOUCLAGE;KO" in journal
 
 
 def deplacer_vers_l_archive(c) -> None:
     """Le premier virement gardé passe dans l'archive, modifié d'un octet."""
-    garde = c("VIRBCL", "VIRHISN")
+    garde = c("PGVIRBCL", "VIRHISN")
     octets = garde.read_bytes()
     taille = e.longueur(e.VIRHIS)
     garde.write_bytes(octets[taille:])
-    c("VIRBCL", "VIRHISA").write_bytes(octets[:taille - 1] + b"X")
+    c("PGVIRBCL", "VIRHISA").write_bytes(octets[:taille - 1] + b"X")
 
 
 @pytest.mark.regle("RG-20")
 @pytest.mark.parametrize("abimer, message", [
-    (lambda c: retirer_dernier(c("VIRBCL", "VIRHISN"), e.VIRHIS), "PERDU"),
-    (lambda c: modifier(c("VIRBCL", "VIRHISN"), e.VIRHIS, 0, HIS_MONTANT=Decimal("0.99")), "PERDU"),
-    (lambda c: modifier(c("VIRBCL", "VIRHISN"), e.VIRHIS, 0, HIS_E2E_ID="AUTRE"), "PERDU"),
+    (lambda c: retirer_dernier(c("PGVIRBCL", "VIRHISN"), e.VIRHIS), "PERDU"),
+    (lambda c: modifier(c("PGVIRBCL", "VIRHISN"), e.VIRHIS, 0, HIS_MONTANT=Decimal("0.99")), "PERDU"),
+    (lambda c: modifier(c("PGVIRBCL", "VIRHISN"), e.VIRHIS, 0, HIS_E2E_ID="AUTRE"), "PERDU"),
     (deplacer_vers_l_archive, "PERDU"),
-    (lambda c: c("VIRBCL", "VIRHISN").write_bytes(c("VIRBCL", "VIRHISN").read_bytes()
-                                                  + c("VIRBCL", "VIRHISJ").read_bytes()), "AJOUTE"),
-    (lambda c: c("VIRBCL", "VIRHISA").write_bytes(c("VIRBCL", "VIRHISJ").read_bytes()), "AJOUTE"),
+    (lambda c: c("PGVIRBCL", "VIRHISN").write_bytes(c("PGVIRBCL", "VIRHISN").read_bytes()
+                                                  + c("PGVIRBCL", "VIRHISJ").read_bytes()), "AJOUTE"),
+    (lambda c: c("PGVIRBCL", "VIRHISA").write_bytes(c("PGVIRBCL", "VIRHISJ").read_bytes()), "AJOUTE"),
 ], ids=["virement perdu", "montant changé", "référence changée", "archive altérée",
         "virement en trop", "archive en trop"])
 def test_bouclage_de_la_purge(poste, abimer, message):
     chemin, lancer_programme = poste
     abimer(chemin)
-    code, journal = lancer_programme("VIRBCL")
+    code, journal = lancer_programme("PGVIRBCL")
     assert code == 16 and f"{message} PAR LA PURGE" in journal, journal
 
 
@@ -430,7 +430,7 @@ def test_msgid_d_un_fichier_non_conforme(etat, tmp_path):
 
 @pytest.mark.regle("RG-22", "RG-07")
 def test_iban_en_minuscules_juge_comme_par_le_moteur():
-    """Le registre admet des minuscules dans un segment 11!c, et VIRIBAN aussi :
+    """Le registre admet des minuscules dans un segment 11!c, et SPVIRIBA aussi :
     l'annuaire doit juger de même, sinon RG-22 est sautée avant le débit."""
     assert annuaire.iban_bien_forme(IBAN_DONNEUR.lower().replace("fr", "FR", 1))
 
@@ -559,14 +559,14 @@ def test_longueur_declaree_dans_chaque_fd(programme):
     source = (RACINE / "src" / "batch" / f"{programme}.cbl").read_text(encoding="utf-8")
     fichiers = re.findall(r"FD +(\S+) +RECORDING MODE IS F +BLOCK CONTAINS 0 RECORDS\s+"
                           r"RECORD CONTAINS (\d+) CHARACTERS\.\s+"
-                          r"(?:COPY (\w+)\.|01 +\S+ +PIC X\((\d+)\)\.)", source)
+                          r"(?:COPY CP(\w+)\.|01 +\S+ +PIC X\((\d+)\)\.)", source)
     assert len(fichiers) == source.count(" FD ")
     for nom, declaree, copybook, zone in fichiers:
         reelle = e.longueur(e.DISPOSITIONS[copybook]) if copybook else int(zone)
         assert int(declaree) == reelle, nom
 
 
-@pytest.mark.parametrize("module", ["VIRBIC", "VIRCAR", "VIRIBAN", "VIRMNT"])
+@pytest.mark.parametrize("module", ["SPVIRBIC", "SPVIRCAR", "SPVIRIBA", "SPVIRMNT"])
 def test_codes_retour_nommes_dans_les_sous_programmes(module):
     """Norme 2.1 et section 1 : un code retour se pose par son niveau 88, déclaré
     dans le copybook d'interface, et le préfixe LS- est interdit."""

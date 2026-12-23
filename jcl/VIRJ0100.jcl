@@ -46,7 +46,7 @@
 //*           RG-01 (SCHEMA EPC), RG-03 (NOMBRE ET TOTAL DECLARES),
 //*           RG-22 (BIC DEDUIT DE L'IBAN PAR L'ANNUAIRE)
 //*--------------------------------------------------------------------
-//STEP010  EXEC PGM=VIRADPIN
+//STEP010  EXEC PGM=PGVIRADE
 //STEPLIB  DD DISP=SHR,DSN=&LOAD
 //REMISE   DD PATH='/u/vir/entree/remise.xml',PATHOPTS=(ORDONLY)
 //XSD      DD PATH='/u/vir/schemas/epc-pain.001.001.09.xsd',
@@ -81,11 +81,11 @@
 /*
 //*
 //*--------------------------------------------------------------------
-//* STEP030 : VIRCTL - CONTROLE DES VIREMENTS
+//* STEP030 : PGVIRCTL - CONTROLE DES VIREMENTS
 //*           RG-02 RG-05 RG-06 RG-07 RG-08 RG-10 RG-11 RG-12 RG-13
 //*           RG-14 RG-16 RG-17
 //*--------------------------------------------------------------------
-//STEP030  EXEC PGM=VIRCTL,COND=(4,LT)
+//STEP030  EXEC PGM=PGVIRCTL,COND=(4,LT)
 //STEPLIB  DD DISP=SHR,DSN=&LOAD
 //VIRPRM   DD DISP=SHR,DSN=&HLQ..VIRPRM
 //VIRCAL   DD DISP=SHR,DSN=&HLQ..VIRCAL
@@ -109,10 +109,10 @@
 //SYSOUT   DD SYSOUT=*
 //*
 //*--------------------------------------------------------------------
-//* STEP040 : VIRIMP - IMPUTATION SUR LES COMPTES
+//* STEP040 : PGVIRIMP - IMPUTATION SUR LES COMPTES
 //*           RG-08 (COMPTE TENU), RG-09 (STATUT), RG-15 (PROVISION)
 //*--------------------------------------------------------------------
-//STEP040  EXEC PGM=VIRIMP,COND=(4,LT)
+//STEP040  EXEC PGM=PGVIRIMP,COND=(4,LT)
 //STEPLIB  DD DISP=SHR,DSN=&LOAD
 //VIRPRM   DD DISP=SHR,DSN=&HLQ..VIRPRM
 //VIRCPT   DD DISP=SHR,DSN=&HLQ..VIRCPT(0)
@@ -132,11 +132,11 @@
 //SYSOUT   DD SYSOUT=*
 //*
 //*--------------------------------------------------------------------
-//* STEP045 : VIRPUR - PURGE DE L'HISTORIQUE (ADR 0011)
+//* STEP045 : PGVIRPUR - PURGE DE L'HISTORIQUE (ADR 0011)
 //*           GARDE : PERIODE DE RECHERCHE DES DOUBLONS (RG-14)
 //*           ARCHIVE : LE RESTE, SANS RIEN SUPPRIMER
 //*--------------------------------------------------------------------
-//STEP045  EXEC PGM=VIRPUR,COND=(4,LT)
+//STEP045  EXEC PGM=PGVIRPUR,COND=(4,LT)
 //STEPLIB  DD DISP=SHR,DSN=&LOAD
 //VIRPRM   DD DISP=SHR,DSN=&HLQ..VIRPRM
 //VIRHIS   DD DISP=SHR,DSN=&HLQ..VIRHIS(0)
@@ -150,11 +150,11 @@
 //SYSOUT   DD SYSOUT=*
 //*
 //*--------------------------------------------------------------------
-//* STEP050 : VIRBCL - BOUCLAGE (RG-20) DE LA REMISE RECUE, DES
+//* STEP050 : PGVIRBCL - BOUCLAGE (RG-20) DE LA REMISE RECUE, DES
 //*           VIREMENTS, DES COMPTES ET DE L'HISTORIQUE.
 //*           RC 16 : LA CHAINE S'ARRETE
 //*--------------------------------------------------------------------
-//STEP050  EXEC PGM=VIRBCL,COND=(4,LT)
+//STEP050  EXEC PGM=PGVIRBCL,COND=(4,LT)
 //STEPLIB  DD DISP=SHR,DSN=&LOAD
 //VIRRCU   DD DSN=&&VIRRCU,DISP=(OLD,DELETE)
 //VIRREJA  DD DSN=&&VIRREJA,DISP=(OLD,PASS)
@@ -222,12 +222,12 @@
 /*
 //*
 //*--------------------------------------------------------------------
-//* STEP070 : VIRADPAC - MESSAGES ISO 20022 DE LA JOURNEE
+//* STEP070 : PGVIRADS - MESSAGES ISO 20022 DE LA JOURNEE
 //*           PACS.008.001.08 DES VIREMENTS EMIS, VERS LA PLACE (RG-18)
 //*           PAIN.002.001.10 PAR REMISE REJETEE, AUX CLIENTS (RG-19)
 //*           LIT LES GENERATIONS CREEES PAR STEP060 : RELANCABLE SEUL
 //*--------------------------------------------------------------------
-//STEP070  EXEC PGM=VIRADPAC,COND=(4,LT)
+//STEP070  EXEC PGM=PGVIRADS,COND=(4,LT)
 //STEPLIB  DD DISP=SHR,DSN=&LOAD
 //VIRPRM   DD DISP=SHR,DSN=&HLQ..VIRPRM
 //VIRCAL   DD DISP=SHR,DSN=&HLQ..VIRCAL

@@ -1,11 +1,11 @@
        IDENTIFICATION DIVISION.
-       PROGRAM-ID. VIRIMP.
+       PROGRAM-ID. PGVIRIMP.
       *----------------------------------------------------------------*
       * BANCAIRE-VIR - IMPUTATION DES VIREMENTS (STEP040 DE VIRJ0100)
       *
       * ENTREES : VIRPRM  PARAMETRES DU JOUR
       *           VIRCPT  COMPTES DES DONNEURS D'ORDRE, TRIES PAR IBAN
-      *           VIRVAL  VIREMENTS CONTROLES PAR VIRCTL
+      *           VIRVAL  VIREMENTS CONTROLES PAR PGVIRCTL
       * SORTIES : VIRCPTN NOUVELLE GENERATION DES COMPTES
       *           VIRHISJ HISTORIQUE DU JOUR (SOLDES AVANT ET APRES)
       *           VIREMI  VIREMENTS EMIS (ENTREE DE STEP070, PACS.008)
@@ -36,25 +36,25 @@
        FILE SECTION.
        FD  F-PRM  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 80 CHARACTERS.
-           COPY VIRPRM.
+           COPY CPVIRPRM.
        FD  F-CPT  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 150 CHARACTERS.
-           COPY VIRCPT.
+           COPY CPVIRCPT.
        FD  F-VAL  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 2000 CHARACTERS.
-           COPY VIRTRN.
+           COPY CPVIRTRN.
        FD  F-CPTN RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 150 CHARACTERS.
        01  CPTN-ENR                 PIC X(150).
        FD  F-HISJ RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 200 CHARACTERS.
-           COPY VIRHIS.
+           COPY CPVIRHIS.
        FD  F-EMI  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 2000 CHARACTERS.
        01  EMI-ENR                  PIC X(2000).
        FD  F-REJ  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 200 CHARACTERS.
-           COPY VIRREJ.
+           COPY CPVIRREJ.
        WORKING-STORAGE SECTION.
        01  FS-PRM                   PIC X(2).
        01  FS-CPT                   PIC X(2).
@@ -108,12 +108,12 @@
               OR FS-VAL NOT = '00' OR FS-CPTN NOT = '00'
               OR FS-HISJ NOT = '00' OR FS-EMI NOT = '00'
               OR FS-REJ NOT = '00'
-              DISPLAY 'VIRIMP - ERREUR A L''OUVERTURE DES FICHIERS'
+              DISPLAY 'PGVIRIMP - ERREUR A L''OUVERTURE DES FICHIERS'
               MOVE 12 TO W-RC
            ELSE
               READ F-PRM
               IF FS-PRM NOT = '00'
-                 DISPLAY 'VIRIMP - VIRPRM ABSENT OU ILLISIBLE '
+                 DISPLAY 'PGVIRIMP - VIRPRM ABSENT OU ILLISIBLE '
                          FS-PRM
                  MOVE 12 TO W-RC
               ELSE
@@ -132,17 +132,17 @@
            PERFORM UNTIL FS-CPT NOT = '00' OR W-ERREUR-TECHNIQUE
               EVALUATE TRUE
                  WHEN W-NB-CPT >= 20000
-                    DISPLAY 'VIRIMP - TABLE DES COMPTES PLEINE'
+                    DISPLAY 'PGVIRIMP - TABLE DES COMPTES PLEINE'
                     MOVE 12 TO W-RC
                  WHEN W-NB-CPT > 0
                       AND CPT-IBAN NOT > W-CPT-IBAN (W-NB-CPT)
-                    DISPLAY 'VIRIMP - COMPTES NON TRIES ' CPT-IBAN
+                    DISPLAY 'PGVIRIMP - COMPTES NON TRIES ' CPT-IBAN
                     MOVE 12 TO W-RC
                  WHEN CPT-SOLDE IS NOT NUMERIC
                    OR CPT-DECOUVERT IS NOT NUMERIC
                    OR (CPT-STATUT NOT = 'O' AND NOT = 'C'
                                             AND NOT = 'B')
-                    DISPLAY 'VIRIMP - COMPTE ILLISIBLE ' CPT-IBAN
+                    DISPLAY 'PGVIRIMP - COMPTE ILLISIBLE ' CPT-IBAN
                     MOVE 'VIRCPT' TO W-FICHIER
                     PERFORM 9300-DONNEE-INVALIDE
                  WHEN OTHER
@@ -209,7 +209,7 @@
                  MOVE 'AC06'  TO W-CODE
                  MOVE 'RG-09' TO W-REGLE
               WHEN OTHER
-                 DISPLAY 'VIRIMP - STATUT INCONNU '
+                 DISPLAY 'PGVIRIMP - STATUT INCONNU '
                          W-CPT-IBAN (IX-CPT)
                  MOVE 12 TO W-RC
            END-EVALUATE.
@@ -280,9 +280,9 @@
                  PERFORM 9100-VERIFIER-ECRITURE
               END-PERFORM
            END-IF
-           DISPLAY 'VIRIMP;LUS;' W-NB-LUS
-           DISPLAY 'VIRIMP;EMIS;' W-NB-EMIS
-           DISPLAY 'VIRIMP;REJETS;' W-NB-REJ
+           DISPLAY 'PGVIRIMP;LUS;' W-NB-LUS
+           DISPLAY 'PGVIRIMP;EMIS;' W-NB-EMIS
+           DISPLAY 'PGVIRIMP;REJETS;' W-NB-REJ
            CLOSE F-PRM F-CPT F-VAL F-CPTN F-HISJ F-EMI F-REJ
            MOVE 'VIRCPTN' TO W-FICHIER
            MOVE FS-CPTN TO W-STATUT
@@ -304,25 +304,25 @@
       *----------------------------------------------------------------*
        9000-VERIFIER-FIN.
            IF NOT W-STATUT-FIN AND NOT W-ERREUR-TECHNIQUE
-              DISPLAY 'VIRIMP - ERREUR DE LECTURE ' W-FICHIER
+              DISPLAY 'PGVIRIMP - ERREUR DE LECTURE ' W-FICHIER
                       ' STATUT ' W-STATUT
               SET W-ERREUR-TECHNIQUE TO TRUE
            END-IF.
 
        9100-VERIFIER-ECRITURE.
            IF NOT W-STATUT-OK
-              DISPLAY 'VIRIMP - ERREUR D''ECRITURE ' W-FICHIER
+              DISPLAY 'PGVIRIMP - ERREUR D''ECRITURE ' W-FICHIER
                       ' STATUT ' W-STATUT
               SET W-ERREUR-TECHNIQUE TO TRUE
            END-IF.
 
        9200-VERIFIER-FERMETURE.
            IF NOT W-STATUT-OK AND NOT W-ERREUR-TECHNIQUE
-              DISPLAY 'VIRIMP - ERREUR DE FERMETURE ' W-FICHIER
+              DISPLAY 'PGVIRIMP - ERREUR DE FERMETURE ' W-FICHIER
                       ' STATUT ' W-STATUT
               SET W-ERREUR-TECHNIQUE TO TRUE
            END-IF.
 
        9300-DONNEE-INVALIDE.
-           DISPLAY 'VIRIMP - DONNEE INVALIDE DANS ' W-FICHIER
+           DISPLAY 'PGVIRIMP - DONNEE INVALIDE DANS ' W-FICHIER
            SET W-ERREUR-TECHNIQUE TO TRUE.

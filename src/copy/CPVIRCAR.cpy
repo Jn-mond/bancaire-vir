@@ -1,5 +1,5 @@
       *----------------------------------------------------------------*
-      * VIRCARL - PARAMETRES D'APPEL DU SOUS-PROGRAMME VIRCAR
+      * CPVIRCAR - PARAMETRES D'APPEL DU SOUS-PROGRAMME SPVIRCAR
       * BANCAIRE-VIR - JEU DE CARACTERES LATIN EPC (RG-12)
       *----------------------------------------------------------------*
        01  VCR-PARMS.

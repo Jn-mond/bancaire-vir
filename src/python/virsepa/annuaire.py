@@ -61,7 +61,7 @@ def code_banque(iban: str) -> str | None:
 def iban_bien_forme(iban: str) -> bool:
     """Pays du registre, longueur, structure du BBAN et clé MOD 97-10.
 
-    Mêmes contrôles que le sous-programme VIRIBAN (RG-07). Un IBAN mal formé
+    Mêmes contrôles que le sous-programme SPVIRIBA (RG-07). Un IBAN mal formé
     n'est pas soumis à RG-22 : le moteur le rejettera AC01."""
     entree = REGISTRE.get(iban[:2])
     if entree is None or len(iban) != entree["iban_length"] or not iban[2:4].isdigit():

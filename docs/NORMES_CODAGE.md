@@ -11,11 +11,13 @@ Chaque règle porte son origine :
 
 | Élément | Règle | Exemple | Origine |
 | --- | --- | --- | --- |
-| Programme, copybook, membre | 8 caractères au plus, première position alphabétique, lettres et chiffres seulement. Le `PROGRAM-ID` est égal au nom du fichier | `VIRCTL` | IBM (longueur d'un membre), Projet (le reste) |
-| Préfixe d'application | 3 lettres propres au domaine, `VIR` pour les virements | `VIRIMP` | Projet |
+| Programme, copybook | 8 caractères : type (2) + application (3) + objet (3), lettres et chiffres seulement ([ADR 0013](adr/0013-noms-des-composants.md)). Le `PROGRAM-ID` est égal au nom du fichier | `PGVIRCTL` | IBM (longueur d'un membre), Projet (le reste) |
+| Type | `PG` programme principal, lancé par un JCL ou une transaction. `SP` sous-programme, lancé par un `CALL`. `CP` copie. `UT` test unitaire. `PS` réservé aux procédures stockées Db2 | `PGVIRIMP`, `SPVIRBIC` | Projet |
+| Application | 3 lettres propres au domaine, `VIR` pour les virements | `PGVIRIMP` | Projet |
+| Objet | 3 caractères, uniques dans l'application entre `PG` et `SP` | `PGVIRIMP` | Projet |
 | Préfixes interdits aux programmes | `AFB AFH CBC CEE CEH CEL CEQ CEU DFH DSN EDC FOR IBM IFY IGY`, et `IGZ` par prudence : un `CALL` pourrait atteindre une routine IBM | | IBM (`IGZ` : Projet) |
-| Copybook d'interface d'un sous-programme | Nom du sous-programme + `L` (linkage), 8 caractères au plus | `VIRBIC` → `VIRBICL` | Projet |
-| Copybook d'enregistrement | Nom du fichier logique | `VIRTRN` | Projet |
+| Copybook d'interface, test unitaire | Les 6 mêmes caractères que le sous-programme | `SPVIRBIC` → `CPVIRBIC`, `UTVIRBIC` | Projet |
+| Copybook d'enregistrement ou de table | `CP` + nom de la donnée, sans lien avec un seul programme | `CPVIRTRN` | Projet |
 | Fichier (data set) | Qualifiants de 1 à 8 caractères, 44 caractères au total, sans accent | `RECE.VIR.VIRTRN` | IBM |
 | DD | Nom du fichier logique, suffixe d'une lettre pour distinguer les étapes | `VIRREJC`, `VIRREJI` | Projet |
 | Job, étape | `VIRJnnnn`, `STEPnnn` de 10 en 10 | `VIRJ0100`, `STEP030` | Projet |
@@ -75,17 +77,19 @@ Les options z/OS sont une cible : le projet n'a encore été compilé sur aucun 
 
 ## 6. État du code existant
 
-Relevé du 23/12/2026, par lecture du code de la version 0.4.0. Les écarts de priorité 1 (erreur de lecture prise pour une fin de fichier, statut non contrôlé après `WRITE` et `CLOSE`) sont corrigés dans `VIRCTL`, `VIRIMP` et `VIRBCL` : voir l'[ADR 0008](adr/0008-aucun-incident-silencieux.md).
+Relevé du 23/12/2026, par lecture du code de la version 0.4.0. Les écarts de priorité 1 (erreur de lecture prise pour une fin de fichier, statut non contrôlé après `WRITE` et `CLOSE`) sont corrigés dans `PGVIRCTL`, `PGVIRIMP` et `PGVIRBCL` : voir l'[ADR 0008](adr/0008-aucun-incident-silencieux.md).
 
 **Conforme** : longueur, première lettre et préfixe de tous les noms de programmes, copybooks, étapes et DD ; `PROGRAM-ID` égal au nom du fichier ; aucun `GO TO`, `ALTER`, `NEXT SENTENCE` ni `PERFORM … THRU` ; `FILE STATUS` déclaré pour chaque fichier et contrôlé à l'ouverture.
 
-**Corrigé après la version 0.4.2**, sans changement de résultat : `BLOCK CONTAINS 0` dans toutes les `FD` (règle 3.7), codes retour posés par leur niveau 88 (règle 2.1) dans `VIRBIC`, `VIRCAR`, `VIRIBAN` et `VIRMNT`, préfixe `L-` au lieu de `LS-`. `test_zero_erreur.py` contrôle ces trois points.
+**Corrigé après la version 0.4.2**, sans changement de résultat : `BLOCK CONTAINS 0` dans toutes les `FD` (règle 3.7), codes retour posés par leur niveau 88 (règle 2.1) dans `SPVIRBIC`, `SPVIRCAR`, `SPVIRIBA` et `SPVIRMNT`, préfixe `L-` au lieu de `LS-`. `test_zero_erreur.py` contrôle ces trois points.
 
 | Priorité | Écart | Où | Risque |
 | --- | --- | --- | --- |
-| 3 | Code retour du programme (`W-RC`) écrit en dur (règle 2.1) | `VIRCTL`, `VIRIMP` | Lisibilité |
+| 3 | Code retour du programme (`W-RC`) écrit en dur (règle 2.1) | `PGVIRCTL`, `PGVIRIMP` | Lisibilité |
 
-Noms proches à ne pas confondre : `VIRCAL` est le calendrier, `VIRCAR` le contrôle des caractères. Ils sont conservés, car les renommer toucherait le JCL et les copybooks pour un gain faible.
+**Renommé après la version 0.5.1** : tous les programmes et copybooks, selon l'[ADR 0013](adr/0013-noms-des-composants.md). `test_noms_composants.py` contrôle les noms.
+
+Noms proches à ne pas confondre : `CPVIRCAL` est la copie du calendrier, `CPVIRCAR` l'interface du contrôle des caractères. Une confusion ne passe pas la compilation : leurs zones ont des préfixes différents.
 
 ## 7. Sources
 

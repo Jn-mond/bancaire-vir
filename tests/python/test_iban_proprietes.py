@@ -1,7 +1,7 @@
 """RG-07 / RG-08 : tests de propriétés du contrôle IBAN (Hypothesis).
 
 Les IBAN valides sont construits pays par pays à partir de la table
-VIRIBTB (format BBAN du registre), avec une clé calculée selon
+CPVIRIBT (format BBAN du registre), avec une clé calculée selon
 ISO 7064 MOD 97-10. La bibliothèque schwifty sert d'oracle
 indépendant : elle doit donner le même verdict que le module COBOL.
 """
@@ -29,7 +29,7 @@ TYPES = {
 
 
 def lire_table() -> dict[str, tuple[int, str]]:
-    texte = (RACINE / "src/copy/VIRIBTB.cpy").read_text()
+    texte = (RACINE / "src/copy/CPVIRIBT.cpy").read_text()
     table = {}
     for code, longueur, bban in re.findall(r"VALUE '([A-Z]{2})(\d{2})(\S+)\s*'", texte):
         table[code] = (int(longueur), bban)
@@ -96,7 +96,7 @@ def test_substitution_chiffre_par_chiffre_ou_lettre_par_lettre_rejetee(iban, dat
 def test_limite_de_la_cle_lettre_a_la_place_d_un_chiffre():
     """Contre-exemple trouvé par Hypothesis le 02/12/2026 : remplacer « 0 »
     par « Z » dans un IBAN italien valide donne un autre IBAN à clé juste.
-    VIRIBAN et l'oracle l'acceptent tous deux : c'est une limite de
+    SPVIRIBA et l'oracle l'acceptent tous deux : c'est une limite de
     l'algorithme, pas du programme. Le contrôle ne prouve pas que l'IBAN
     est celui que le client voulait saisir."""
     origine, altere = "IT83A0000000000000000000000", "IT83A0000000000Z00000000000"

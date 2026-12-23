@@ -1,4 +1,4 @@
-"""Étapes Gherkin du contrôle IBAN : elles appellent le module COBOL VIRIBAN."""
+"""Étapes Gherkin du contrôle IBAN : elles appellent le module COBOL SPVIRIBA."""
 
 import sys
 from pathlib import Path

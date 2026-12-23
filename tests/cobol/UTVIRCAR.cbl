@@ -1,7 +1,7 @@
        IDENTIFICATION DIVISION.
-       PROGRAM-ID. VIRCRUT.
+       PROGRAM-ID. UTVIRCAR.
       *----------------------------------------------------------------*
-      * BANCAIRE-VIR - TESTS UNITAIRES DU SOUS-PROGRAMME VIRCAR
+      * BANCAIRE-VIR - TESTS UNITAIRES DU SOUS-PROGRAMME SPVIRCAR
       * JEU DE CARACTERES LATIN EPC
       * CHAQUE CAS PORTE LE NUMERO DE LA REGLE QU'IL VERIFIE (RG-12).
       * RETURN-CODE 0 SI TOUS LES CAS PASSENT, 8 SINON.
@@ -118,10 +118,10 @@
            05 UT-NB-OK              PIC 9(4) VALUE 0.
            05 UT-NB-KO              PIC 9(4) VALUE 0.
        01  UT-ECART                 PIC X(1).
-       COPY VIRCARL.
+       COPY CPVIRCAR.
        PROCEDURE DIVISION.
        0000-PRINCIPAL.
-           DISPLAY 'VIRCRUT - TESTS UNITAIRES VIRCAR'
+           DISPLAY 'UTVIRCAR - TESTS UNITAIRES SPVIRCAR'
            PERFORM 1000-EXECUTER-CAS
                VARYING UT-IX FROM 1 BY 1 UNTIL UT-IX > 15
            DISPLAY 'BILAN : ' UT-NB-OK ' REUSSI(S), '
@@ -138,7 +138,7 @@
            MOVE 99               TO VCR-RC
            MOVE 999              TO VCR-POSITION
            MOVE 'XXXX'           TO VCR-CODE-ISO
-           CALL 'VIRCAR' USING VCR-PARMS
+           CALL 'SPVIRCAR' USING VCR-PARMS
            MOVE 'N' TO UT-ECART
            IF VCR-RC NOT = UT-RC (UT-IX)
               OR VCR-POSITION NOT = UT-POS (UT-IX)

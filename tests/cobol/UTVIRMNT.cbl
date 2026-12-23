@@ -1,7 +1,7 @@
        IDENTIFICATION DIVISION.
-       PROGRAM-ID. VIRMNUT.
+       PROGRAM-ID. UTVIRMNT.
       *----------------------------------------------------------------*
-      * BANCAIRE-VIR - TESTS UNITAIRES DU SOUS-PROGRAMME VIRMNT
+      * BANCAIRE-VIR - TESTS UNITAIRES DU SOUS-PROGRAMME SPVIRMNT
       * CONTROLE DU MONTANT
       * CHAQUE CAS PORTE LE NUMERO DE LA REGLE QU'IL VERIFIE (RG-06).
       * RETURN-CODE 0 SI TOUS LES CAS PASSENT, 8 SINON.
@@ -75,10 +75,10 @@
            05 UT-NB-OK              PIC 9(4) VALUE 0.
            05 UT-NB-KO              PIC 9(4) VALUE 0.
        01  UT-ECART                 PIC X(1).
-       COPY VIRMNTL.
+       COPY CPVIRMNT.
        PROCEDURE DIVISION.
        0000-PRINCIPAL.
-           DISPLAY 'VIRMNUT - TESTS UNITAIRES VIRMNT'
+           DISPLAY 'UTVIRMNT - TESTS UNITAIRES SPVIRMNT'
            PERFORM 1000-EXECUTER-CAS
                VARYING UT-IX FROM 1 BY 1 UNTIL UT-IX > 10
            DISPLAY 'BILAN : ' UT-NB-OK ' REUSSI(S), '
@@ -94,7 +94,7 @@
            MOVE UT-INDIC (UT-IX)   TO VMT-INDIC
            MOVE 99                 TO VMT-RC
            MOVE 'XXXX'             TO VMT-CODE-ISO
-           CALL 'VIRMNT' USING VMT-PARMS
+           CALL 'SPVIRMNT' USING VMT-PARMS
            MOVE 'N' TO UT-ECART
            IF VMT-RC NOT = UT-RC (UT-IX)
               OR VMT-CODE-ISO NOT = UT-ISO (UT-IX)

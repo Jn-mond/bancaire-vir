@@ -73,5 +73,5 @@ def test_caractere_hors_latin1_remplace_par_un_octet_hors_jeu_epc():
 
 def test_copybooks_versionnes_egaux_a_la_generation():
     for nom, dispo in e.DISPOSITIONS.items():
-        versionne = (RACINE / f"src/copy/{nom}.cpy").read_text()
+        versionne = (RACINE / f"src/copy/CP{nom}.cpy").read_text()
         assert versionne == e.copybook(nom, dispo), nom

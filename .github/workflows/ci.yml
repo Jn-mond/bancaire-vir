@@ -68,13 +68,14 @@ jobs:
 
       - name: Vérifier que la table IBAN générée est à jour
         run: |
-          python tools/gen_table_iban.py > /tmp/VIRIBTB.cpy
-          diff -u src/copy/VIRIBTB.cpy /tmp/VIRIBTB.cpy
+          python tools/gen_table_iban.py > /tmp/CPVIRIBT.cpy
+          diff -u src/copy/CPVIRIBT.cpy /tmp/CPVIRIBT.cpy
 
       - name: Vérifier que les copybooks générés sont à jour
         run: |
-          PYTHONPATH=src/python python -m virsepa.enregistrements /tmp
-          for f in VIRTRN VIRREJ VIRCPT VIRHIS VIRMSG VIRCAL VIRPRM; do diff -u src/copy/$f.cpy /tmp/$f.cpy; done
+          mkdir /tmp/copies
+          PYTHONPATH=src/python python -m virsepa.enregistrements /tmp/copies
+          for f in /tmp/copies/*.cpy; do diff -u "src/copy/$(basename "$f")" "$f"; done
 
       - name: Compiler (dialecte IBM strict, zéro avertissement COBOL)
         run: make all

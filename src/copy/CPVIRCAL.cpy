@@ -1,5 +1,5 @@
       *----------------------------------------------------------------
-      * VIRCAL - ENREGISTREMENT DE 10 OCTETS
+      * CPVIRCAL - ENREGISTREMENT DE 10 OCTETS
       * GENERE PAR python -m virsepa.enregistrements : NE PAS MODIFIER
       * POSITIONS : DOSSIER DE SPECIFICATIONS, SECTION 7
       *----------------------------------------------------------------

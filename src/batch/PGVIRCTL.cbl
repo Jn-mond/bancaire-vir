@@ -1,5 +1,5 @@
        IDENTIFICATION DIVISION.
-       PROGRAM-ID. VIRCTL.
+       PROGRAM-ID. PGVIRCTL.
       *----------------------------------------------------------------*
       * BANCAIRE-VIR - CONTROLE DES VIREMENTS (STEP030 DU JOB VIRJ0100)
       *
@@ -49,22 +49,22 @@
        FILE SECTION.
        FD  F-PRM  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 80 CHARACTERS.
-           COPY VIRPRM.
+           COPY CPVIRPRM.
        FD  F-CAL  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 10 CHARACTERS.
-           COPY VIRCAL.
+           COPY CPVIRCAL.
        FD  F-MSG  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 80 CHARACTERS.
-           COPY VIRMSG.
+           COPY CPVIRMSG.
        FD  F-RCU  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 100 CHARACTERS.
-           COPY VIRRCU.
+           COPY CPVIRRCU.
        FD  F-HIS  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 200 CHARACTERS.
-           COPY VIRHIS.
+           COPY CPVIRHIS.
        FD  F-TRN  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 2000 CHARACTERS.
-           COPY VIRTRN.
+           COPY CPVIRTRN.
        FD  F-VAL  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 2000 CHARACTERS.
        01  VAL-ENR                  PIC X(2000).
@@ -73,7 +73,7 @@
        01  ATT-ENR                  PIC X(2000).
        FD  F-REJ  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 200 CHARACTERS.
-           COPY VIRREJ.
+           COPY CPVIRREJ.
        FD  F-MSGN RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 80 CHARACTERS.
        01  MSGN-ENR                 PIC X(80).
@@ -145,10 +145,10 @@
            05 W-NB-VAL              PIC 9(7) VALUE 0.
            05 W-NB-ATT              PIC 9(7) VALUE 0.
            05 W-NB-REJ              PIC 9(7) VALUE 0.
-       COPY VIRIBANL.
-       COPY VIRBICL.
-       COPY VIRMNTL.
-       COPY VIRCARL.
+       COPY CPVIRIBA.
+       COPY CPVIRBIC.
+       COPY CPVIRMNT.
+       COPY CPVIRCAR.
        PROCEDURE DIVISION.
        0000-PRINCIPAL.
            PERFORM 1000-INITIALISER
@@ -170,12 +170,12 @@
               OR FS-TRN NOT = '00' OR FS-VAL NOT = '00'
               OR FS-ATT NOT = '00' OR FS-REJ NOT = '00'
               OR FS-MSGN NOT = '00' OR FS-RCU NOT = '00'
-              DISPLAY 'VIRCTL - ERREUR A L''OUVERTURE DES FICHIERS'
+              DISPLAY 'PGVIRCTL - ERREUR A L''OUVERTURE DES FICHIERS'
               MOVE 12 TO W-RC
            ELSE
               READ F-PRM
               IF FS-PRM NOT = '00'
-                 DISPLAY 'VIRCTL - VIRPRM ABSENT OU ILLISIBLE '
+                 DISPLAY 'PGVIRCTL - VIRPRM ABSENT OU ILLISIBLE '
                          FS-PRM
                  MOVE 12 TO W-RC
               ELSE
@@ -218,7 +218,7 @@
            READ F-CAL
            PERFORM UNTIL FS-CAL NOT = '00' OR W-ERREUR-TECHNIQUE
               IF W-NB-CAL >= 4000
-                 DISPLAY 'VIRCTL - CALENDRIER TROP LONG'
+                 DISPLAY 'PGVIRCTL - CALENDRIER TROP LONG'
                  MOVE 12 TO W-RC
               ELSE
                  MOVE 'VIRCAL' TO W-FICHIER
@@ -233,7 +233,7 @@
                  END-IF
                  IF W-NB-CAL > 0
                     AND W-JOUR NOT = W-JOUR-PRECEDENT + 1
-                    DISPLAY 'VIRCTL - CALENDRIER NON CONSECUTIF '
+                    DISPLAY 'PGVIRCTL - CALENDRIER NON CONSECUTIF '
                             CAL-DATE
                     MOVE 12 TO W-RC
                  END-IF
@@ -248,7 +248,7 @@
            MOVE FS-CAL TO W-STATUT
            PERFORM 9000-VERIFIER-FIN
            IF W-NB-CAL = 0
-              DISPLAY 'VIRCTL - CALENDRIER VIDE'
+              DISPLAY 'PGVIRCTL - CALENDRIER VIDE'
               MOVE 12 TO W-RC
            ELSE
               PERFORM 1150-SITUER-DATE-DU-JOUR
@@ -256,13 +256,13 @@
 
       *    UNE DATE DE TRAITEMENT HORS CALENDRIER EST UNE ERREUR DE
       *    SAISIE : MEME SANS VIREMENT, ELLE VIDERAIT L'HISTORIQUE
-      *    (VIRPUR) ET LES REMISES RECUES.
+      *    (PGVIRPUR) ET LES REMISES RECUES.
        1150-SITUER-DATE-DU-JOUR.
            IF NOT W-ERREUR-TECHNIQUE
               IF W-DATE-TRT < W-CAL-DATE (1)
                  OR W-DATE-TRT > W-CAL-DATE (W-NB-CAL)
-                 DISPLAY 'VIRCTL - DATE DE TRAITEMENT HORS CALENDRIER '
-                         W-DATE-TRT
+                 DISPLAY 'PGVIRCTL - DATE DE TRAITEMENT '
+                         'HORS CALENDRIER ' W-DATE-TRT
                  SET W-ERREUR-TECHNIQUE TO TRUE
               END-IF
            END-IF.
@@ -295,7 +295,7 @@
 
        1210-AJOUTER-REMISE.
            IF W-NB-MSG >= W-MAX-MSG
-              DISPLAY 'VIRCTL - TABLE DES REMISES PLEINE'
+              DISPLAY 'PGVIRCTL - TABLE DES REMISES PLEINE'
               MOVE 12 TO W-RC
            ELSE
               ADD 1 TO W-NB-MSG
@@ -319,7 +319,7 @@
               END-IF
               READ F-RCU
               IF FS-RCU = '00'
-                 DISPLAY 'VIRCTL - PLUS D''UNE REMISE DANS VIRRCU'
+                 DISPLAY 'PGVIRCTL - PLUS D''UNE REMISE DANS VIRRCU'
                  SET W-ERREUR-TECHNIQUE TO TRUE
               END-IF
            END-IF
@@ -393,7 +393,7 @@
                  WHEN TRN-ORIGINE = 'R'
                     IF NOT W-RCU-PRESENTE
                        OR TRN-MSG-ID NOT = W-RCU-MSG-ID
-                       DISPLAY 'VIRCTL - REMISE ABSENTE DE VIRRCU '
+                       DISPLAY 'PGVIRCTL - REMISE ABSENTE DE VIRRCU '
                                TRN-MSG-ID
                        SET W-ERREUR-TECHNIQUE TO TRUE
                     END-IF
@@ -415,14 +415,14 @@
               CLOSE F-TRN
               OPEN INPUT F-TRN
               IF FS-TRN NOT = '00'
-                 DISPLAY 'VIRCTL - REOUVERTURE DE VIRTRN ' FS-TRN
+                 DISPLAY 'PGVIRCTL - REOUVERTURE DE VIRTRN ' FS-TRN
                  SET W-ERREUR-TECHNIQUE TO TRUE
               END-IF
            END-IF.
 
        1310-AJOUTER-DEJA-VU.
            IF W-NB-DBL >= W-MAX-DBL
-              DISPLAY 'VIRCTL - TABLE DES DOUBLONS PLEINE'
+              DISPLAY 'PGVIRCTL - TABLE DES DOUBLONS PLEINE'
               MOVE 12 TO W-RC
            ELSE
               ADD 1 TO W-NB-DBL
@@ -515,7 +515,7 @@
        3200-MONTANT.
            MOVE VIRTRN-ENR (288:11) TO VMT-MONTANT-X
            MOVE TRN-AMT-FLAG        TO VMT-INDIC
-           CALL 'VIRMNT' USING VMT-PARMS
+           CALL 'SPVIRMNT' USING VMT-PARMS
            IF NOT VMT-OK
               MOVE VMT-CODE-ISO TO W-CODE
               MOVE 'RG-06'      TO W-REGLE
@@ -524,17 +524,17 @@
       *    RG-07 : IBAN DU BENEFICIAIRE
        3300-IBAN-BENEFICIAIRE.
            MOVE TRN-CDTR-IBAN TO VIB-IBAN
-           CALL 'VIRIBAN' USING VIB-PARMS
+           CALL 'SPVIRIBA' USING VIB-PARMS
            IF NOT VIB-OK
               MOVE VIB-CODE-ISO TO W-CODE
               MOVE 'RG-07'      TO W-REGLE
            END-IF.
 
       *    RG-08, VOLET FORMAT : IBAN DU DONNEUR D'ORDRE
-      *    (LE COMPTE TENU PAR LA BANQUE EST VERIFIE PAR VIRIMP)
+      *    (LE COMPTE TENU PAR LA BANQUE EST VERIFIE PAR PGVIRIMP)
        3400-IBAN-DONNEUR.
            MOVE TRN-DBTR-IBAN TO VIB-IBAN
-           CALL 'VIRIBAN' USING VIB-PARMS
+           CALL 'SPVIRIBA' USING VIB-PARMS
            IF NOT VIB-OK
               MOVE VIB-CODE-ISO TO W-CODE
               MOVE 'RG-08'      TO W-REGLE
@@ -543,10 +543,10 @@
       *    RG-10 : BIC DE LA BANQUE DU DONNEUR, PUIS DU BENEFICIAIRE
        3500-BIC.
            MOVE TRN-DBTR-BIC TO VBC-BIC
-           CALL 'VIRBIC' USING VBC-PARMS
+           CALL 'SPVIRBIC' USING VBC-PARMS
            IF VBC-OK
               MOVE TRN-CDTR-BIC TO VBC-BIC
-              CALL 'VIRBIC' USING VBC-PARMS
+              CALL 'SPVIRBIC' USING VBC-PARMS
            END-IF
            IF NOT VBC-OK
               MOVE VBC-CODE-ISO TO W-CODE
@@ -585,10 +585,10 @@
            PERFORM 3720-ADRESSE-DONNEUR
            PERFORM 3730-ADRESSE-BENEFICIAIRE.
 
-      *    UNE ZONE VIDE EST CONFORME : INUTILE D'APPELER VIRCAR
+      *    UNE ZONE VIDE EST CONFORME : INUTILE D'APPELER SPVIRCAR
        3710-VERIFIER-TEXTE.
            IF W-CODE = SPACES AND VCR-TEXTE NOT = SPACES
-              CALL 'VIRCAR' USING VCR-PARMS
+              CALL 'SPVIRCAR' USING VCR-PARMS
               IF NOT VCR-OK
                  MOVE VCR-CODE-ISO TO W-CODE
                  MOVE 'RG-12'      TO W-REGLE
@@ -705,7 +705,7 @@
            ELSE
               SEARCH ALL W-CAL
                  AT END
-                    DISPLAY 'VIRCTL - DATE HORS CALENDRIER '
+                    DISPLAY 'PGVIRCTL - DATE HORS CALENDRIER '
                             W-DATE-EXEC
                     MOVE 12 TO W-RC
                  WHEN W-CAL-DATE (IX-CAL) = W-DATE-EXEC
@@ -717,7 +717,7 @@
            PERFORM UNTIL W-CAL-OUVRE (IX-CAL) = 'O'
                       OR W-ERREUR-TECHNIQUE
               IF IX-CAL >= W-NB-CAL
-                 DISPLAY 'VIRCTL - CALENDRIER TROP COURT'
+                 DISPLAY 'PGVIRCTL - CALENDRIER TROP COURT'
                  MOVE 12 TO W-RC
               ELSE
                  SET IX-CAL UP BY 1
@@ -840,10 +840,10 @@
                  PERFORM 9100-VERIFIER-ECRITURE
               END-PERFORM
            END-IF
-           DISPLAY 'VIRCTL;LUS;' W-NB-LUS
-           DISPLAY 'VIRCTL;A IMPUTER;' W-NB-VAL
-           DISPLAY 'VIRCTL;ENTREPOSES;' W-NB-ATT
-           DISPLAY 'VIRCTL;REJETS;' W-NB-REJ
+           DISPLAY 'PGVIRCTL;LUS;' W-NB-LUS
+           DISPLAY 'PGVIRCTL;A IMPUTER;' W-NB-VAL
+           DISPLAY 'PGVIRCTL;ENTREPOSES;' W-NB-ATT
+           DISPLAY 'PGVIRCTL;REJETS;' W-NB-REJ
            CLOSE F-PRM F-CAL F-MSG F-RCU F-HIS F-TRN
                  F-VAL F-ATT F-REJ F-MSGN
            MOVE 'VIRVAL' TO W-FICHIER
@@ -866,25 +866,25 @@
       *----------------------------------------------------------------*
        9000-VERIFIER-FIN.
            IF NOT W-STATUT-FIN AND NOT W-ERREUR-TECHNIQUE
-              DISPLAY 'VIRCTL - ERREUR DE LECTURE ' W-FICHIER
+              DISPLAY 'PGVIRCTL - ERREUR DE LECTURE ' W-FICHIER
                       ' STATUT ' W-STATUT
               SET W-ERREUR-TECHNIQUE TO TRUE
            END-IF.
 
        9100-VERIFIER-ECRITURE.
            IF NOT W-STATUT-OK
-              DISPLAY 'VIRCTL - ERREUR D''ECRITURE ' W-FICHIER
+              DISPLAY 'PGVIRCTL - ERREUR D''ECRITURE ' W-FICHIER
                       ' STATUT ' W-STATUT
               SET W-ERREUR-TECHNIQUE TO TRUE
            END-IF.
 
        9200-VERIFIER-FERMETURE.
            IF NOT W-STATUT-OK AND NOT W-ERREUR-TECHNIQUE
-              DISPLAY 'VIRCTL - ERREUR DE FERMETURE ' W-FICHIER
+              DISPLAY 'PGVIRCTL - ERREUR DE FERMETURE ' W-FICHIER
                       ' STATUT ' W-STATUT
               SET W-ERREUR-TECHNIQUE TO TRUE
            END-IF.
 
        9300-DONNEE-INVALIDE.
-           DISPLAY 'VIRCTL - DONNEE INVALIDE DANS ' W-FICHIER
+           DISPLAY 'PGVIRCTL - DONNEE INVALIDE DANS ' W-FICHIER
            SET W-ERREUR-TECHNIQUE TO TRUE.

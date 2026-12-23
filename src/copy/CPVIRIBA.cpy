@@ -1,5 +1,5 @@
       *----------------------------------------------------------------*
-      * VIRIBANL - PARAMETRES D'APPEL DU SOUS-PROGRAMME VIRIBAN
+      * CPVIRIBA - PARAMETRES D'APPEL DU SOUS-PROGRAMME SPVIRIBA
       * BANCAIRE-VIR - CONTROLE D'UN IBAN (RG-07, RG-08 VOLET FORMAT)
       *----------------------------------------------------------------*
        01  VIB-PARMS.

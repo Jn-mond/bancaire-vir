@@ -44,7 +44,7 @@ def test_code_banque_lu_aux_positions_du_registre(iban, attendu):
     ("FR14A0041010050500013M02606", False),  # lettre dans un segment 5!n
     ("XX1234567890123456", False),           # pays hors registre
 ])
-def test_iban_bien_forme_comme_viriban(iban, attendu):
+def test_iban_bien_forme_comme_spviriba(iban, attendu):
     assert annuaire.iban_bien_forme(iban) is attendu
 
 

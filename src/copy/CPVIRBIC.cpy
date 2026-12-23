@@ -1,5 +1,5 @@
       *----------------------------------------------------------------*
-      * VIRBICL - PARAMETRES D'APPEL DU SOUS-PROGRAMME VIRBIC
+      * CPVIRBIC - PARAMETRES D'APPEL DU SOUS-PROGRAMME SPVIRBIC
       * BANCAIRE-VIR - CONTROLE DU FORMAT D'UN BIC (RG-10)
       *----------------------------------------------------------------*
        01  VBC-PARMS.
