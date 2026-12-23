@@ -57,6 +57,23 @@ Fonctionnalité: Traitement de nuit des virements SEPA émis
     Alors le virement "FAC-2026-0118" est rejeté avec le code "AM04" et la règle "RG-15"
     Et le solde du compte "FR1420041010050500013M02606" est de 10000.00 EUR
 
+  @RG-15 @RG-16 @RG-20
+  Scénario: Un virement en attente passe avant la remise du jour
+    Étant donné la remise "VIR-2026-12-02-0001" du compte "FR1420041010050500013M02606" :
+      | e2e           | montant | iban                   | devise |
+      | FAC-2026-0118 | 8000.00 | DE89370400440532013000 | EUR    |
+    Et une date d'exécution demandée au 03/12/2026
+    Et la chaîne de nuit s'est exécutée
+    Et le traitement de nuit du 03/12/2026
+    Et la remise "VIR-2026-12-03-0001" du compte "FR1420041010050500013M02606" :
+      | e2e           | montant | iban                   | devise |
+      | FAC-2026-0125 | 5000.00 | BE68539007547034       | EUR    |
+    Quand la chaîne de nuit s'exécute
+    Alors 1 virement est émis
+    Et le virement "FAC-2026-0125" est rejeté avec le code "AM04" et la règle "RG-15"
+    Et le solde du compte "FR1420041010050500013M02606" est de 2000.00 EUR
+    Et le bouclage de la chaîne est juste
+
   @RG-14
   Scénario: Même virement présenté le lendemain dans une autre remise
     Étant donné la remise "VIR-2026-12-02-0001" du compte "FR1420041010050500013M02606" :

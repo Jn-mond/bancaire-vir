@@ -119,4 +119,10 @@
            05 TRN-CDTR-ADR-LINE-1  PIC X(70).
       *    1895-1964 CDTR/PSTLADR/ADRLINE
            05 TRN-CDTR-ADR-LINE-2  PIC X(70).
-           05 FILLER               PIC X(36).
+      *    1965-1968 ESPACES DE DEBUT ET DE FIN, DDFF
+           05 TRN-MSG-ID-BORDS     PIC X(4).
+      *    1969-1972 ESPACES DE DEBUT ET DE FIN, DDFF
+           05 TRN-PMTINF-ID-BORDS  PIC X(4).
+      *    1973-1976 ESPACES DE DEBUT ET DE FIN, DDFF
+           05 TRN-E2E-ID-BORDS     PIC X(4).
+           05 FILLER               PIC X(24).

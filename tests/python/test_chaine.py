@@ -206,8 +206,10 @@ def test_bouclage_faux_arrete_la_chaine(etat, tmp_path):
     travail = tmp_path / "run1"
     (travail / "VIREMI.dat").write_bytes((travail / "VIREMI.dat").read_bytes() * 2)
     env = {"COB_LIBRARY_PATH": str(RACINE / "build"), "DD_VIRCPT": str(etat / "G0001" / "VIRCPT.dat"),
-           "DD_VIRHIS": str(etat / "G0001" / "VIRHIS.dat")}
-    for dd in ("VIRTRN", "VIREMI", "VIRATT", "VIRREJC", "VIRREJI", "VIRHISJ", "VIRHISN", "VIRHISA", "VIRCPTN"):
+           "DD_VIRHIS": str(etat / "G0001" / "VIRHIS.dat"),
+           "DD_VIRATTV": str(etat / "G0001" / "VIRATT.dat")}
+    for dd in ("VIRRCU", "VIRREJA", "VIRTRN", "VIREMI", "VIRATT", "VIRREJC", "VIRREJI", "VIRHISJ",
+               "VIRHISN", "VIRHISA", "VIRCPTN"):
         env[f"DD_{dd}"] = str(travail / f"{dd}.dat")
     rc = subprocess.run([str(RACINE / "build/VIRBCL")], env=env, capture_output=True).returncode
     assert rc == 16

@@ -6,13 +6,19 @@
       * RG-20 : TOUT VIREMENT ENTRE DANS LA CHAINE EN RESSORT EMIS,
       * ENTREPOSE OU REJETE, EN NOMBRE COMME EN MONTANT. LES COMPTES ET
       * L'HISTORIQUE DOIVENT RACONTER LA MEME JOURNEE :
+      *   - LES VIREMENTS RECUS DU CLIENT SONT TOUS ENTRES DANS LA
+      *     CHAINE OU ECARTES PAR L'ADAPTATEUR (ADR 0012) ;
+      *   - L'ENTREPOT DE LA VEILLE A ETE RELU EN ENTIER ;
       *   - VIRHISJ PORTE AUTANT DE VIREMENTS QUE VIREMI, MEME TOTAL ;
       *   - AUCUN COMPTE N'APPARAIT NI NE DISPARAIT DE VIRCPT A VIRCPTN;
       *   - LA BAISSE DES SOLDES EGALE LE TOTAL EMIS, AU CENTIME ;
       *   - LA PURGE NE PERD, N'AJOUTE NI NE CHANGE AUCUN VIREMENT :
       *     VIRHIS + VIRHISJ SE RETROUVE DANS VIRHISN ET VIRHISA.
       *
-      * ENTREES : VIRTRN  VIREMENTS ENTRES (REMISE + SORTIES D'ENTREPOT)
+      * ENTREES : VIRRCU  NOMBRE ET TOTAL RECUS DU CLIENT
+      *           VIRREJA REJETS DE L'ADAPTATEUR D'ENTREE
+      *           VIRATTV ENTREPOT DE LA VEILLE
+      *           VIRTRN  VIREMENTS ENTRES (SORTIES D'ENTREPOT + REMISE)
       *           VIREMI  VIREMENTS EMIS
       *           VIRATT  VIREMENTS ENTREPOSES
       *           VIRREJC REJETS DU CONTROLE (UN REJET F COMPTE NB-TX)
@@ -30,6 +36,12 @@
        ENVIRONMENT DIVISION.
        INPUT-OUTPUT SECTION.
        FILE-CONTROL.
+           SELECT F-RCU  ASSIGN TO VIRRCU  ORGANIZATION IS SEQUENTIAL
+                  FILE STATUS IS FS-RCU.
+           SELECT F-REJA ASSIGN TO VIRREJA ORGANIZATION IS SEQUENTIAL
+                  FILE STATUS IS FS-REJA.
+           SELECT F-ATTV ASSIGN TO VIRATTV ORGANIZATION IS SEQUENTIAL
+                  FILE STATUS IS FS-ATTV.
            SELECT F-TRN  ASSIGN TO VIRTRN  ORGANIZATION IS SEQUENTIAL
                   FILE STATUS IS FS-TRN.
            SELECT F-EMI  ASSIGN TO VIREMI  ORGANIZATION IS SEQUENTIAL
@@ -54,6 +66,15 @@
                   FILE STATUS IS FS-CPTN.
        DATA DIVISION.
        FILE SECTION.
+       FD  F-RCU  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
+                  RECORD CONTAINS 100 CHARACTERS.
+           COPY VIRRCU.
+       FD  F-REJA RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
+                  RECORD CONTAINS 200 CHARACTERS.
+       01  REJA-ENR-F               PIC X(200).
+       FD  F-ATTV RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
+                  RECORD CONTAINS 2000 CHARACTERS.
+       01  ATTV-ENR-F               PIC X(2000).
        FD  F-TRN  RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 2000 CHARACTERS.
        01  TRN-ENR-F                PIC X(2000).
@@ -64,11 +85,11 @@
                   RECORD CONTAINS 2000 CHARACTERS.
        01  ATT-ENR-F                PIC X(2000).
        FD  F-REJC RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
-                  RECORD CONTAINS 190 CHARACTERS.
-       01  REJC-ENR-F               PIC X(190).
+                  RECORD CONTAINS 200 CHARACTERS.
+       01  REJC-ENR-F               PIC X(200).
        FD  F-REJI RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
-                  RECORD CONTAINS 190 CHARACTERS.
-       01  REJI-ENR-F               PIC X(190).
+                  RECORD CONTAINS 200 CHARACTERS.
+       01  REJI-ENR-F               PIC X(200).
        FD  F-HISJ RECORDING MODE IS F BLOCK CONTAINS 0 RECORDS
                   RECORD CONTAINS 200 CHARACTERS.
        01  HISJ-ENR-F               PIC X(200).
@@ -88,6 +109,9 @@
                   RECORD CONTAINS 150 CHARACTERS.
        01  CPTN-ENR-F               PIC X(150).
        WORKING-STORAGE SECTION.
+       01  FS-RCU                   PIC X(2).
+       01  FS-REJA                  PIC X(2).
+       01  FS-ATTV                  PIC X(2).
        01  FS-TRN                   PIC X(2).
        01  FS-EMI                   PIC X(2).
        01  FS-ATT                   PIC X(2).
@@ -116,7 +140,18 @@
        01  W-PURGE-CONFORME         PIC X(1) VALUE 'O'.
            88 W-PURGE-OK            VALUE 'O'.
            88 W-PURGE-KO            VALUE 'N'.
+       01  W-RECEPTION-CONFORME     PIC X(1) VALUE 'O'.
+           88 W-RECEPTION-OK        VALUE 'O'.
+           88 W-RECEPTION-KO        VALUE 'N'.
        01  W-TOTAUX.
+           05 W-RECU-NB             PIC 9(7)       VALUE 0.
+           05 W-RECU-MT             PIC 9(13)V9(2) VALUE 0.
+           05 W-ECART-NB            PIC 9(7)       VALUE 0.
+           05 W-ECART-MT            PIC 9(13)V9(2) VALUE 0.
+           05 W-VEILLE-NB           PIC 9(7)       VALUE 0.
+           05 W-VEILLE-MT           PIC 9(13)V9(2) VALUE 0.
+           05 W-RELU-NB             PIC 9(7)       VALUE 0.
+           05 W-RELU-MT             PIC 9(13)V9(2) VALUE 0.
            05 W-ENTREE-NB           PIC 9(7)       VALUE 0.
            05 W-ENTREE-MT           PIC 9(13)V9(2) VALUE 0.
            05 W-EMIS-NB             PIC 9(7)       VALUE 0.
@@ -142,9 +177,12 @@
        01  W-MT                     PIC 9(13)V9(2).
        PROCEDURE DIVISION.
        0000-PRINCIPAL.
-           OPEN INPUT F-TRN F-EMI F-ATT F-REJC F-REJI
+           OPEN INPUT F-RCU F-REJA F-ATTV
+                      F-TRN F-EMI F-ATT F-REJC F-REJI
                       F-HISJ F-HIS F-HISN F-HISA F-CPT F-CPTN
-           IF FS-TRN NOT = '00' OR FS-EMI NOT = '00'
+           IF FS-RCU NOT = '00' OR FS-REJA NOT = '00'
+              OR FS-ATTV NOT = '00'
+              OR FS-TRN NOT = '00' OR FS-EMI NOT = '00'
               OR FS-ATT NOT = '00' OR FS-REJC NOT = '00'
               OR FS-REJI NOT = '00' OR FS-HISJ NOT = '00'
               OR FS-HIS NOT = '00' OR FS-HISN NOT = '00'
@@ -154,6 +192,9 @@
               SET W-ERREUR-TECHNIQUE TO TRUE
            ELSE
               PERFORM 1000-TOTALISER-ENTREE
+              PERFORM 1100-TOTALISER-RECUS
+              PERFORM 1200-TOTALISER-ECARTES
+              PERFORM 1300-TOTALISER-VEILLE
               PERFORM 2000-TOTALISER-EMIS
               PERFORM 3000-TOTALISER-ENTREPOSES
               PERFORM 4000-TOTALISER-REJETS
@@ -162,10 +203,12 @@
               PERFORM 4600-TERMINER-RAPPROCHEMENT
               PERFORM 4700-COMPARER-COMPTES
               IF NOT W-ERREUR-TECHNIQUE
+                 PERFORM 4900-COMPARER-RECEPTION
                  PERFORM 5000-COMPARER
               END-IF
            END-IF
-           CLOSE F-TRN F-EMI F-ATT F-REJC F-REJI F-HISJ F-HIS
+           CLOSE F-RCU F-REJA F-ATTV
+                 F-TRN F-EMI F-ATT F-REJC F-REJI F-HISJ F-HIS
                  F-HISN F-HISA F-CPT F-CPTN
            MOVE W-RC TO RETURN-CODE
            GOBACK.
@@ -181,6 +224,14 @@
                      ON SIZE ERROR PERFORM 9200-DEPASSEMENT
                  END-ADD
               END-IF
+              IF TRN-ORIGINE = 'E'
+                 ADD 1 TO W-RELU-NB
+                 IF TRN-AMOUNT IS NUMERIC
+                    ADD TRN-AMOUNT TO W-RELU-MT
+                        ON SIZE ERROR PERFORM 9200-DEPASSEMENT
+                    END-ADD
+                 END-IF
+              END-IF
               READ F-TRN INTO VIRTRN-ENR
            END-PERFORM
            MOVE 'VIRTRN' TO W-FICHIER
@@ -189,6 +240,64 @@
            MOVE W-ENTREE-NB TO W-NB
            MOVE W-ENTREE-MT TO W-MT
            DISPLAY 'VIRBCL;ENTREE;' W-NB ';' W-MT.
+
+      *    AUCUN ENREGISTREMENT : PAS DE REMISE, OU FICHIER ILLISIBLE
+       1100-TOTALISER-RECUS.
+           READ F-RCU
+           PERFORM UNTIL FS-RCU NOT = '00' OR W-ERREUR-TECHNIQUE
+              IF RCU-NB-TX IS NUMERIC AND RCU-MONTANT IS NUMERIC
+                 ADD RCU-NB-TX TO W-RECU-NB
+                     ON SIZE ERROR PERFORM 9200-DEPASSEMENT
+                 END-ADD
+                 ADD RCU-MONTANT TO W-RECU-MT
+                     ON SIZE ERROR PERFORM 9200-DEPASSEMENT
+                 END-ADD
+              ELSE
+                 DISPLAY 'VIRBCL - TOTAUX ILLISIBLES DANS VIRRCU'
+                 SET W-ERREUR-TECHNIQUE TO TRUE
+              END-IF
+              READ F-RCU
+           END-PERFORM
+           MOVE 'VIRRCU' TO W-FICHIER
+           MOVE FS-RCU   TO W-STATUT
+           PERFORM 9000-VERIFIER-FIN
+           MOVE W-RECU-NB TO W-NB
+           MOVE W-RECU-MT TO W-MT
+           DISPLAY 'VIRBCL;RECUS;' W-NB ';' W-MT.
+
+       1200-TOTALISER-ECARTES.
+           READ F-REJA INTO VIRREJ-ENR
+           PERFORM UNTIL FS-REJA NOT = '00' OR W-ERREUR-TECHNIQUE
+              ADD REJ-NB-TX TO W-ECART-NB
+                  ON SIZE ERROR PERFORM 9200-DEPASSEMENT
+              END-ADD
+              ADD REJ-MONTANT TO W-ECART-MT
+                  ON SIZE ERROR PERFORM 9200-DEPASSEMENT
+              END-ADD
+              READ F-REJA INTO VIRREJ-ENR
+           END-PERFORM
+           MOVE 'VIRREJA' TO W-FICHIER
+           MOVE FS-REJA   TO W-STATUT
+           PERFORM 9000-VERIFIER-FIN
+           MOVE W-ECART-NB TO W-NB
+           MOVE W-ECART-MT TO W-MT
+           DISPLAY 'VIRBCL;ECARTES;' W-NB ';' W-MT.
+
+       1300-TOTALISER-VEILLE.
+           READ F-ATTV INTO VIRTRN-ENR
+           PERFORM UNTIL FS-ATTV NOT = '00' OR W-ERREUR-TECHNIQUE
+              ADD 1 TO W-VEILLE-NB
+              ADD TRN-AMOUNT TO W-VEILLE-MT
+                  ON SIZE ERROR PERFORM 9200-DEPASSEMENT
+              END-ADD
+              READ F-ATTV INTO VIRTRN-ENR
+           END-PERFORM
+           MOVE 'VIRATTV' TO W-FICHIER
+           MOVE FS-ATTV   TO W-STATUT
+           PERFORM 9000-VERIFIER-FIN
+           MOVE W-VEILLE-NB TO W-NB
+           MOVE W-VEILLE-MT TO W-MT
+           DISPLAY 'VIRBCL;VEILLE;' W-NB ';' W-MT.
 
        2000-TOTALISER-EMIS.
            READ F-EMI INTO VIRTRN-ENR
@@ -398,6 +507,34 @@
               END-IF
            END-IF.
 
+      *----------------------------------------------------------------*
+      * RECEPTION : ENTREE = (RECUS - ECARTES) + ENTREPOT DE LA VEILLE.
+      * COMPARE PAR ADDITIONS, POUR NE JAMAIS PASSER SOUS ZERO.
+      *----------------------------------------------------------------*
+       4900-COMPARER-RECEPTION.
+           IF W-RELU-NB NOT = W-VEILLE-NB
+              OR W-RELU-MT NOT = W-VEILLE-MT
+              DISPLAY 'VIRBCL - ENTREPOT DE LA VEILLE MAL RELU'
+              SET W-RECEPTION-KO TO TRUE
+           END-IF
+           ADD W-ENTREE-NB TO W-ECART-NB
+               ON SIZE ERROR PERFORM 9200-DEPASSEMENT
+           END-ADD
+           ADD W-ENTREE-MT TO W-ECART-MT
+               ON SIZE ERROR PERFORM 9200-DEPASSEMENT
+           END-ADD
+           ADD W-RELU-NB TO W-RECU-NB
+               ON SIZE ERROR PERFORM 9200-DEPASSEMENT
+           END-ADD
+           ADD W-RELU-MT TO W-RECU-MT
+               ON SIZE ERROR PERFORM 9200-DEPASSEMENT
+           END-ADD
+           IF W-ECART-NB NOT = W-RECU-NB
+              OR W-ECART-MT NOT = W-RECU-MT
+              DISPLAY 'VIRBCL - REMISE RECUE MAL TRANSMISE'
+              SET W-RECEPTION-KO TO TRUE
+           END-IF.
+
        5000-COMPARER.
            MOVE W-EMIS-NB TO W-SORTIE-NB
            MOVE W-EMIS-MT TO W-SORTIE-MT
@@ -418,6 +555,7 @@
                  AND W-SORTIE-MT = W-ENTREE-MT
                  AND W-HISJ-NB = W-EMIS-NB
                  AND W-HISJ-MT = W-EMIS-MT
+                 AND W-RECEPTION-OK
                  AND W-PURGE-OK
                  AND W-COMPTES-OK
                  AND W-DEBIT-MT = W-EMIS-MT

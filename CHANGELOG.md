@@ -4,6 +4,21 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+Écarts trouvés en comparant la version 0.5.0 au dossier de spécifications (ADR 0012). Terminer la chaîne en cours, STEP070 compris, avec la version installée avant de passer à celle-ci. Aucune reprise de données.
+
+### Corrigé
+
+- RG-20 : le bouclage commence dès la réception. Un virement perdu, doublé ou d'un montant changé entre le fichier du client et la chaîne, ou à la relecture de l'entrepôt, arrête la chaîne (code 16) au lieu de passer inaperçu.
+- RG-15 : un virement entreposé est débité avant ceux de la remise du jour, qui pouvaient prendre sa provision.
+- RG-19 : `MsgId`, `PmtInfId` et `EndToEndId` sont rendus avec leurs espaces de début et de fin.
+- RG-19 : quand deux lots d'une remise portaient le même nom, le rejet de l'un en entier cachait les rejets de l'autre dans le pain.002.
+- RG-12 : une espace insécable au bord d'une référence est rejetée (FF01) au lieu d'être effacée.
+
+### Modifié
+
+- `VIRRCU` passe de 80 à 100 octets et porte le nombre et le total reçus. `VIRREJ` passe de 190 à 200 octets. `VIRTRN` garde sa longueur.
+- VIRBCL lit trois fichiers de plus : `VIRRCU`, `VIRREJA` et `VIRATTV` (entrepôt de la veille).
+
 ## [0.5.0] - 2026-12-23
 
 Lot 5 : adresse complète, remises retenues dès leur réception, purge de l'historique avec archivage. Terminer la chaîne en cours avec la version installée avant de passer à celle-ci.

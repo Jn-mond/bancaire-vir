@@ -28,7 +28,8 @@ POSITIONS_DOSSIER = {
     "TRN-DBTR-TOWN-LOC": (1042, 1076), "TRN-DBTR-DISTRICT": (1077, 1111),
     "TRN-DBTR-CTRY-SUB": (1112, 1146), "TRN-DBTR-ADR-LINE-1": (1147, 1216),
     "TRN-DBTR-ADR-LINE-2": (1217, 1286), "TRN-CDTR-DEPT": (1287, 1356),
-    "TRN-CDTR-ADR-LINE-2": (1895, 1964), "FILLER": (1965, 2000),
+    "TRN-CDTR-ADR-LINE-2": (1895, 1964), "TRN-MSG-ID-BORDS": (1965, 1968),
+    "TRN-PMTINF-ID-BORDS": (1969, 1972), "TRN-E2E-ID-BORDS": (1973, 1976), "FILLER": (1977, 2000),
 }
 
 
@@ -41,8 +42,8 @@ def test_virtrn_fait_2000_octets_aux_positions_du_dossier():
 
 def test_longueurs_des_autres_fichiers_conformes_au_dossier():
     longueurs = {nom: e.longueur(d) for nom, d in e.DISPOSITIONS.items()}
-    assert longueurs == {"VIRTRN": 2000, "VIRREJ": 190, "VIRCPT": 150, "VIRHIS": 200,
-                         "VIRMSG": 80, "VIRRCU": 80, "VIRCAL": 10, "VIRPRM": 80}
+    assert longueurs == {"VIRTRN": 2000, "VIRREJ": 200, "VIRCPT": 150, "VIRHIS": 200,
+                         "VIRMSG": 80, "VIRRCU": 100, "VIRCAL": 10, "VIRPRM": 80}
 
 
 def test_zone_signee_en_tete_separee():

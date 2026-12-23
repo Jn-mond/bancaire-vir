@@ -3,7 +3,7 @@
 - Date d'exécution : 23/12/2026
 - Environnement : conteneur Docker `bancaire-vir` (Debian bookworm, GnuCOBOL 3.1.2, Python 3.13), sources montées dans le conteneur
 - Statut du lot : **terminé**. Aucune règle nouvelle : RG-02, RG-12, RG-14, RG-20 et RG-21 sont complétées. Le référentiel compte 22 règles, toutes livrées.
-- Livraison : version 0.5.0. Ce rapport est écrit avant la recette et la mise en production ; leur date et l'empreinte de l'image seront ajoutées ensuite.
+- Livraison : version [0.5.0](https://github.com/Jn-mond/bancaire-vir/releases/tag/v0.5.0), recettée et promue en production le 23/12/2026 après approbation, image `sha256:7d80806c33f887bdb838021d034f84beb1011fa43d32adaf0ab4d61276d80f46`. L'étiquette `0.5.0` du registre a sa propre empreinte (`sha256:ac333aa4…`) : c'est une liste qui ne désigne que cette image.
 
 ## Contenu livré
 

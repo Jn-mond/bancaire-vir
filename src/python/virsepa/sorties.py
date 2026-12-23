@@ -154,10 +154,12 @@ def _nombre_et_total(parent, rejet: dict) -> None:
         _sous(parent, NS_PAIN002, "OrgnlCtrlSum", _montant(rejet["REJ-MONTANT"]))
 
 
-def _reference(texte: str) -> str:
-    """Identifiant du client tel qu'on peut le lui rendre : un caractère que
-    XML ou VIRREJ ne sait pas porter devient « ? », un vide NOTPROVIDED."""
-    return re.sub(r"[\x00-\x1f\x7f-\x9f]", "?", texte) or "NOTPROVIDED"
+def _reference(rejet: dict, zone: str) -> str:
+    """Identifiant du client, rendu à l'identique avec ses espaces de bord
+    (RG-19). Un caractère que XML ou VIRREJ ne sait pas porter, hors du jeu de
+    l'EPC auquel le pain.002 est tenu aussi, devient « ? » ; un vide NOTPROVIDED."""
+    texte = e.rendre_bords(rejet[zone], rejet[f"{zone}-BORDS"])
+    return re.sub(r"[\x00-\x1f\x7f-\x9f\xa0]", "?", texte) or "NOTPROVIDED"
 
 
 def _comptes_rendus(rejets: list[dict]) -> list[tuple[str, list[dict]]]:
@@ -174,7 +176,7 @@ def _comptes_rendus(rejets: list[dict]) -> list[tuple[str, list[dict]]]:
             raise ErreurEmission(f"VIRREJ : origine {rejet['REJ-ORIGINE']!r} inconnue")
         entrepose = rejet["REJ-ORIGINE"] == "E"
         compte = rejet["REJ-DBTR-IBAN"] if entrepose else ""
-        groupes[_reference(rejet["REJ-MSG-ID"]), entrepose, compte].append(rejet)
+        groupes[_reference(rejet, "REJ-MSG-ID"), entrepose, compte].append(rejet)
     resultat = []
     for (msg_id, _, _), liste in sorted(groupes.items()):
         fichier = [r for r in liste if r["REJ-NIVEAU"] == "F"]
@@ -208,22 +210,24 @@ def pain002(rejets: list[dict], jour: date, generation: int) -> list[tuple[str, 
             for rejet in fichier:
                 _motif(groupe, rejet["REJ-CODE-ISO"])
         else:
-            par_lot: dict[str, list[dict]] = defaultdict(list)
-            for rejet in liste:
-                par_lot[rejet["REJ-PMTINF-ID"]].append(rejet)
-            for pmtinf_id, rejets_lot in par_lot.items():
+            # Un client peut nommer deux lots pareil : un lot rejeté en entier a
+            # son propre bloc, sinon il cacherait les rejets de son homonyme.
+            par_lot: dict[tuple, list[dict]] = defaultdict(list)
+            for rang, rejet in enumerate(liste):
+                entier = rang if rejet["REJ-NIVEAU"] == "L" else None
+                par_lot[_reference(rejet, "REJ-PMTINF-ID"), entier].append(rejet)
+            for (pmtinf_id, entier), rejets_lot in par_lot.items():
                 lot = _sous(rapport, NS_PAIN002, "OrgnlPmtInfAndSts")
-                _sous(lot, NS_PAIN002, "OrgnlPmtInfId", _reference(pmtinf_id))
-                niveau_lot = [r for r in rejets_lot if r["REJ-NIVEAU"] == "L"]
-                if niveau_lot:
-                    _nombre_et_total(lot, niveau_lot[0])
+                _sous(lot, NS_PAIN002, "OrgnlPmtInfId", pmtinf_id)
+                if entier is not None:
+                    _nombre_et_total(lot, rejets_lot[0])
                     _sous(lot, NS_PAIN002, "PmtInfSts", "RJCT")
-                    _motif(lot, niveau_lot[0]["REJ-CODE-ISO"])
+                    _motif(lot, rejets_lot[0]["REJ-CODE-ISO"])
                     continue
                 for rejet in sorted(rejets_lot, key=lambda r: r["REJ-SEQ"]):
                     virement = _sous(lot, NS_PAIN002, "TxInfAndSts")
                     _sous(virement, NS_PAIN002, "StsId", f"{identifiant}-{rejet['REJ-SEQ']:07d}")
-                    _sous(virement, NS_PAIN002, "OrgnlEndToEndId", _reference(rejet["REJ-E2E-ID"]))
+                    _sous(virement, NS_PAIN002, "OrgnlEndToEndId", _reference(rejet, "REJ-E2E-ID"))
                     _sous(virement, NS_PAIN002, "TxSts", "RJCT")
                     _motif(virement, rejet["REJ-CODE-ISO"])
         messages.append((msg_id, _valider(document, XSD_PAIN002, f"pain.002 {identifiant}")))
@@ -276,7 +280,7 @@ def pacs008(emis: list[dict], jour: date, generation: int) -> bytes | None:
             raise ErreurEmission(f"{v['TRN-E2E-ID']} : BIC introuvable pour {v['TRN-CDTR-IBAN']}")
         t = _sous(transfert, NS_PACS008, "CdtTrfTxInf")
         identifiants = _sous(t, NS_PACS008, "PmtId")
-        _sous(identifiants, NS_PACS008, "EndToEndId", v["TRN-E2E-ID"])
+        _sous(identifiants, NS_PACS008, "EndToEndId", e.rendre_bords(v["TRN-E2E-ID"], v["TRN-E2E-ID-BORDS"]))
         _sous(identifiants, NS_PACS008, "TxId", f"TRNV{jour:%Y%m%d}{generation:04d}{rang:07d}")
         _sous(t, NS_PACS008, "IntrBkSttlmAmt", _montant(v["TRN-AMOUNT"]), Ccy="EUR")
         _sous(t, NS_PACS008, "ChrgBr", "SLEV")

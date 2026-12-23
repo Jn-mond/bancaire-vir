@@ -11,7 +11,8 @@ Règles appliquées ici (dossier de spécifications, section 5) :
          est rejeté (RC01) : le pacs.008 exige ce BIC (ADR 0007).
 RG-02 (remise déjà reçue) est jugée par VIRCTL. L'adaptateur lui transmet
 l'identifiant et l'émetteur de toute remise conforme au schéma, même rejetée
-en entier ici (VIRRCU, ADR 0010).
+en entier ici (VIRRCU, ADR 0010), avec le nombre et le total des virements
+reçus : VIRBCL vérifie qu'aucun ne s'est perdu en route (RG-20, ADR 0012).
 Les autres règles relèvent du moteur COBOL. L'adaptateur ne décide rien
 d'autre : il transporte les données et signale ce que les zones fixes ne
 peuvent pas porter (TRN-AMT-FLAG, TRN-NOM-FLAG).
@@ -52,9 +53,14 @@ class Rejet:
     e2e: str = ""
     montant: Decimal = Decimal(0)
     nb_tx: int = 0
+    msg_bords: str = ""
+    pmtinf_bords: str = ""
+    e2e_bords: str = ""
 
     def enregistrement(self) -> bytes:
         return e.ecrire(e.VIRREJ, {
+            "REJ-MSG-ID-BORDS": self.msg_bords, "REJ-PMTINF-ID-BORDS": self.pmtinf_bords,
+            "REJ-E2E-ID-BORDS": self.e2e_bords,
             "REJ-MSG-ID": self.msg_id, "REJ-PMTINF-ID": self.pmtinf_id, "REJ-SEQ": self.seq,
             "REJ-E2E-ID": self.e2e, "REJ-NIVEAU": self.niveau, "REJ-CODE-ISO": self.code,
             "REJ-REGLE": self.regle, "REJ-MONTANT": self.montant.quantize(Decimal("0.01"), ROUND_DOWN),
@@ -66,7 +72,7 @@ class Rejet:
 class Conversion:
     transactions: list[dict] = field(default_factory=list)
     rejets: list[Rejet] = field(default_factory=list)
-    recue: dict[str, str] | None = None  # None : fichier non conforme au schéma
+    recue: dict | None = None  # None : fichier non conforme au schéma
 
     def enregistrement_recue(self) -> bytes:
         return b"" if self.recue is None else e.ecrire(e.VIRRCU, self.recue)
@@ -79,6 +85,11 @@ class Conversion:
 def _texte(noeud, chemin: str) -> str:
     valeur = noeud.findtext(chemin, default="", namespaces=NS)
     return valeur.strip()
+
+
+def _reference(noeud, chemin: str) -> tuple[str, str]:
+    """Référence du client et ses espaces de bord, à lui rendre (RG-19)."""
+    return e.separer_bords(noeud.findtext(chemin, default="", namespaces=NS))
 
 
 def _montant(texte: str) -> tuple[Decimal, str]:
@@ -126,8 +137,10 @@ def _rejet_fichier(xml: bytes, code: str, regle: str, document=None) -> Conversi
     else:
         trouve = re.search(rb"<(?:\w+:)?MsgId>([^<]*)</(?:\w+:)?MsgId>", re.sub(rb"(?s)<!--.*?-->", b"", xml))
         msg_id = html.unescape(trouve.group(1).decode("utf-8", "replace")) if trouve else ""
-    msg_id = msg_id.strip()[:35].rstrip()
-    return Conversion(rejets=[Rejet("F", code, regle, msg_id=msg_id)])
+    msg_id, bords = e.separer_bords(msg_id)
+    if len(msg_id) + sum(divmod(int(bords or 0), 100)) > 35:
+        msg_id, bords = msg_id[:35].rstrip(" "), ""  # trop long pour le schéma : début seul
+    return Conversion(rejets=[Rejet("F", code, regle, msg_id=msg_id, msg_bords=bords)])
 
 
 def _controle_compte(declare_nb: str, declare_total: str, nb: int, total: Decimal) -> str | None:
@@ -155,38 +168,43 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
         return _rejet_fichier(xml, "FF01", "RG-01", document)
 
     initiation = document.find("p:CstmrCdtTrfInitn", NS)
-    msg_id = _texte(initiation, "p:GrpHdr/p:MsgId")
+    msg_id, msg_bords = _reference(initiation, "p:GrpHdr/p:MsgId")
     lots = initiation.findall("p:PmtInf", NS)
     # L'émetteur est le compte du premier lot reçu, même si ce lot est rejeté.
-    recue = {"RCU-MSG-ID": msg_id, "RCU-EMETTEUR": _texte(lots[0], "p:DbtrAcct/p:Id/p:IBAN")}
     montants = {tx: Decimal(_texte(tx, "p:Amt/p:InstdAmt"))
                 for lot in lots for tx in lot.findall("p:CdtTrfTxInf", NS)}
+    recue = {"RCU-MSG-ID": msg_id, "RCU-EMETTEUR": _texte(lots[0], "p:DbtrAcct/p:Id/p:IBAN"),
+             "RCU-MSG-ID-BORDS": msg_bords, "RCU-NB-TX": len(montants),
+             "RCU-MONTANT": sum(montants.values(), Decimal(0))}
 
     # RG-03, en-tête de groupe : tout le fichier.
     code = _controle_compte(_texte(initiation, "p:GrpHdr/p:NbOfTxs"),
                             _texte(initiation, "p:GrpHdr/p:CtrlSum"),
                             len(montants), sum(montants.values(), Decimal(0)))
     if code:
-        return Conversion(rejets=[Rejet("F", code, "RG-03", msg_id=msg_id,
+        return Conversion(rejets=[Rejet("F", code, "RG-03", msg_id=msg_id, msg_bords=msg_bords,
                                         montant=sum(montants.values(), Decimal(0)),
                                         nb_tx=len(montants))], recue=recue)
 
     resultat, seq = Conversion(recue=recue), 0
     for lot in lots:
         transactions = lot.findall("p:CdtTrfTxInf", NS)
-        pmtinf_id = _texte(lot, "p:PmtInfId")
+        pmtinf_id, pmtinf_bords = _reference(lot, "p:PmtInfId")
         total_lot = sum((montants[t] for t in transactions), Decimal(0))
         code = _controle_compte(_texte(lot, "p:NbOfTxs"), _texte(lot, "p:CtrlSum"),
                                 len(transactions), total_lot)
         if code:  # RG-03, lot : le lot entier, les autres lots continuent.
             seq += len(transactions)
-            resultat.rejets.append(Rejet("L", code, "RG-03", msg_id=msg_id, pmtinf_id=pmtinf_id,
+            resultat.rejets.append(Rejet("L", code, "RG-03", msg_id=msg_id, msg_bords=msg_bords,
+                                         pmtinf_id=pmtinf_id, pmtinf_bords=pmtinf_bords,
                                          montant=total_lot, nb_tx=len(transactions)))
             continue
         nom_donneur = _texte(lot, "p:Dbtr/p:Nm")
         commun = _adresse(lot.find("p:Dbtr", NS), "TRN-DBTR") | {
             "TRN-MSG-ID": msg_id,
             "TRN-PMTINF-ID": pmtinf_id,
+            "TRN-MSG-ID-BORDS": msg_bords,
+            "TRN-PMTINF-ID-BORDS": pmtinf_bords,
             "TRN-PMT-MTD": _texte(lot, "p:PmtMtd"),
             "TRN-REQ-DATE": _date(_texte(lot, "p:ReqdExctnDt/p:Dt")),
             "TRN-DBTR-NAME": nom_donneur[:LONGUEUR_NOM],
@@ -195,11 +213,13 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
         }
         for tx in transactions:
             seq += 1
+            e2e, e2e_bords = _reference(tx, "p:PmtId/p:EndToEndId")
             iban_benef = _texte(tx, "p:CdtrAcct/p:Id/p:IBAN")
             if (not _texte(tx, "p:CdtrAgt/p:FinInstnId/p:BICFI") and annuaire.iban_bien_forme(iban_benef)
                     and annuaire.bic_de(iban_benef) is None):  # RG-22
-                resultat.rejets.append(Rejet("T", "RC01", "RG-22", msg_id=msg_id, pmtinf_id=pmtinf_id,
-                                             seq=seq, e2e=_texte(tx, "p:PmtId/p:EndToEndId"),
+                resultat.rejets.append(Rejet("T", "RC01", "RG-22", msg_id=msg_id, msg_bords=msg_bords,
+                                             pmtinf_id=pmtinf_id, pmtinf_bords=pmtinf_bords,
+                                             seq=seq, e2e=e2e, e2e_bords=e2e_bords,
                                              montant=montants[tx], nb_tx=1))
                 continue
             montant, indic = _montant(_texte(tx, "p:Amt/p:InstdAmt"))
@@ -211,7 +231,8 @@ def convertir(xml: bytes, chemin_xsd: Path) -> Conversion:
                 "TRN-SEQ": seq,
                 "TRN-SVC-LVL": _texte(tx, "p:PmtTpInf/p:SvcLvl/p:Cd") or _texte(lot, "p:PmtTpInf/p:SvcLvl/p:Cd"),
                 "TRN-CHRG-BR": _texte(tx, "p:ChrgBr") or _texte(lot, "p:ChrgBr"),
-                "TRN-E2E-ID": _texte(tx, "p:PmtId/p:EndToEndId"),
+                "TRN-E2E-ID": e2e,
+                "TRN-E2E-ID-BORDS": e2e_bords,
                 "TRN-CCY": tx.find("p:Amt/p:InstdAmt", NS).get("Ccy"),
                 "TRN-AMOUNT": montant,
                 "TRN-AMT-FLAG": indic,

@@ -1,7 +1,7 @@
 # ADR 0010 — Remises retenues dès leur réception (RG-02)
 
 - Date : 23/12/2026
-- Statut : accepté ; complète l'ADR 0006 (RG-02), lève une limite des ADR 0007 et 0008
+- Statut : accepté ; complète l'ADR 0006 (RG-02), lève une limite des ADR 0007 et 0008 ; `VIRRCU` complété par l'ADR 0012
 
 ## Contexte
 

@@ -10,16 +10,22 @@ Un caractère absent de Latin-1 devient l'octet X'1A' (SUB), qui n'appartient
 pas au jeu de caractères de l'EPC : le contrôle RG-12 le rejettera au lieu
 de le laisser passer sous une forme altérée. Sur z/OS, la conversion en
 EBCDIC se fait au transfert du fichier.
+
+Références du client : une zone fixe est complétée par des espaces et ne dit
+pas si ceux du bord viennent du client. Leur nombre est donc porté à part, dans
+une zone -BORDS (ADR 0012), pour rendre la référence à l'identique (RG-19).
 """
 
 from __future__ import annotations
 
+import re
 import sys
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, Decimal
 from pathlib import Path
 
 SUB = 0x1A
+BORDS = "ESPACES DE DEBUT ET DE FIN, DDFF"
 
 
 @dataclass(frozen=True)
@@ -99,7 +105,10 @@ VIRTRN: tuple[Zone, ...] = (
     Zone("TRN-FORMAT", 4, commentaire="FORMAT DE L'ENREGISTREMENT", constante="0002"),
     *_suite_adresse("DBTR"),
     *_suite_adresse("CDTR"),
-    Zone("FILLER", 36),
+    Zone("TRN-MSG-ID-BORDS", 4, commentaire=BORDS),
+    Zone("TRN-PMTINF-ID-BORDS", 4, commentaire=BORDS),
+    Zone("TRN-E2E-ID-BORDS", 4, commentaire=BORDS),
+    Zone("FILLER", 24),
 )
 
 VIRREJ: tuple[Zone, ...] = (
@@ -114,7 +123,10 @@ VIRREJ: tuple[Zone, ...] = (
     Zone("REJ-NB-TX", 7, "9", commentaire="NOMBRE DE TRANSACTIONS REJETEES"),
     Zone("REJ-ORIGINE", 1, commentaire="R REMISE DU JOUR, E SORTIE D'ENTREPOT"),
     Zone("REJ-DBTR-IBAN", 34, commentaire="COMPTE DEBITE (REJETS T DU MOTEUR)"),
-    Zone("FILLER", 11),
+    Zone("REJ-MSG-ID-BORDS", 4, commentaire=BORDS),
+    Zone("REJ-PMTINF-ID-BORDS", 4, commentaire=BORDS),
+    Zone("REJ-E2E-ID-BORDS", 4, commentaire=BORDS),
+    Zone("FILLER", 9),
 )
 
 
@@ -150,7 +162,10 @@ VIRMSG: tuple[Zone, ...] = (
 VIRRCU: tuple[Zone, ...] = (
     Zone("RCU-MSG-ID", 35, commentaire="MSGID DE LA REMISE DU JOUR"),
     Zone("RCU-EMETTEUR", 34, commentaire="COMPTE DEBITE DU PREMIER LOT"),
-    Zone("FILLER", 11),
+    Zone("RCU-MSG-ID-BORDS", 4, commentaire=BORDS),
+    Zone("RCU-NB-TX", 7, "9", commentaire="NOMBRE DE VIREMENTS RECUS (RG-20)"),
+    Zone("RCU-MONTANT", 15, "9", 2, commentaire="TOTAL DES VIREMENTS RECUS (RG-20)"),
+    Zone("FILLER", 5),
 )
 
 VIRCAL: tuple[Zone, ...] = (
@@ -182,6 +197,28 @@ def positions(dispo: tuple[Zone, ...]) -> dict[str, tuple[int, int]]:
         resultat[z.nom] = (debut, debut + z.longueur - 1)
         debut += z.longueur
     return resultat
+
+
+def separer_bords(brut: str) -> tuple[str, str]:
+    """Référence reçue -> (référence sans ses espaces de bord, zone -BORDS).
+
+    Une tabulation ou un retour à la ligne au bord vient de la mise en page du
+    XML : ce bord-là est retiré. Tout autre caractère reste, pour que RG-12 le
+    juge."""
+    valeur = brut.strip(" \t\r\n")
+    if brut == valeur or brut.strip(" ") != valeur:
+        return valeur, ""
+    debut = len(brut) - len(brut.lstrip(" "))
+    return valeur, f"{debut:02d}{len(brut) - debut - len(valeur):02d}"
+
+
+def rendre_bords(valeur: str, bords: str) -> str:
+    """Inverse de separer_bords. Zone à blanc : aucun espace de bord."""
+    if not bords:
+        return valeur
+    if not re.fullmatch(r"[0-9]{4}", bords) or int(bords[:2]) + len(valeur) + int(bords[2:]) > 35:
+        raise ValueError(f"référence {valeur!r} : bords {bords!r} illisibles")
+    return " " * int(bords[:2]) + valeur + " " * int(bords[2:])
 
 
 def _octets_texte(zone: Zone, texte: str) -> bytes:
