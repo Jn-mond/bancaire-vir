@@ -19,7 +19,7 @@ Générée par `tools/tracabilite.py` le 23/12/2026.
 | RG-13 | EndToEndId et motif non structuré (assuré par le schéma EPC) | 2 | livree | — | test_remise.py | — |
 | RG-14 | Pas de doublon de transaction sur 30 jours | 3 | livree | — | test_chaine.py, test_conservation.py, test_purge.py, test_zero_erreur.py | rg_chaine_nuit.feature |
 | RG-15 | Provision suffisante | 3 | livree | — | test_chaine.py, test_conservation.py, test_sorties.py, test_zero_erreur.py | rg_chaine_nuit.feature |
-| RG-16 | Date d'exécution, jours ouvrables T2 et horizon d'entreposage | 3 | livree | — | test_calendrier.py, test_chaine.py, test_conservation.py, test_sorties.py, test_zero_erreur.py | rg_chaine_nuit.feature |
+| RG-16 | Date d'exécution, jours ouvrables T2 et horizon d'entreposage | 3 | livree | — | test_calendrier.py, test_chaine.py, test_conservation.py, test_purge.py, test_sorties.py, test_zero_erreur.py | rg_chaine_nuit.feature |
 | RG-17 | Adresse structurée ou hybride, non structurée jusqu'à date paramétrée | 3 | livree | — | test_chaine.py | — |
 | RG-18 | Date de règlement et délai d'exécution | 4 | livree | — | test_adresses.py, test_sorties.py, test_zero_erreur.py | rg18_rg19_sorties.feature |
 | RG-19 | pain.002 pour les seuls rejets | 4 | livree | — | test_sorties.py, test_zero_erreur.py | rg18_rg19_sorties.feature |
