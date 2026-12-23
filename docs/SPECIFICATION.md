@@ -24,7 +24,7 @@ Vocabulaire :
 
 ## 2. Référentiel officiel
 
-Chaque règle renvoie à l'un de ces textes. Les versions de R1 à R10 ont été vérifiées le 01/12/2026 sur les sites des émetteurs. R11 à R13 ont été ajoutés pendant les lots 3 à 5, avec les décisions qui s'y réfèrent.
+Chaque règle renvoie à l'un de ces textes. Les versions de R1 à R10 ont été vérifiées le 01/12/2026 sur les sites des émetteurs. R11 à R13 ont été ajoutés pendant les lots 3 à 5, avec les décisions qui s'y réfèrent ; R14 à R17 l'ont été avec l'analyse d'impact du 23/12/2026.
 
 | Code | Texte | Émetteur | Version et dates | Ce que le projet en tire |
 | --- | --- | --- | --- | --- |
@@ -34,13 +34,17 @@ Chaque règle renvoie à l'un de ces textes. Les versions de R1 à R10 ont été
 | R4 | SCT Inter-PSP Implementation Guidelines 2025 (EPC115-06) | EPC | v1.0 du 28/11/2024, en vigueur le 05/10/2025 | Message pacs.008.001.08 |
 | R5 | IBAN Registry, norme ISO 13616 | SWIFT | Données reprises par le paquet schwifty, version figée (ADR 0003) | Longueur et structure de l'IBAN par pays |
 | R6 | Règlement (UE) n° 260/2012 | Parlement européen et Conseil | 14/03/2012, modifié par R7 | IBAN obligatoire, format XML ; IBAN seul suffisant (art. 5, § 7) |
-| R7 | Règlement (UE) 2024/886 | Parlement européen et Conseil | 13/03/2024 | Vérification du bénéficiaire, obligatoire en zone euro depuis le 09/10/2025 : point ouvert (section 11) |
+| R7 | Règlement (UE) 2024/886 | Parlement européen et Conseil | 13/03/2024 | Vérification du bénéficiaire, obligatoire en zone euro depuis le 09/10/2025 : [analyse d'impact](analyses/VERIFICATION_BENEFICIAIRE.md), point ouvert (section 11) |
 | R8 | Code monétaire et financier, art. L133-4, L133-9, L133-13 | République française | En vigueur depuis le 13/01/2018 | Jour ouvrable, moment de réception, délai d'exécution |
 | R9 | Provision of Addresses under the EPC Payment Schemes (EPC153-22) | EPC | v2.0, puis v2.1 | Adresses structurées, hybrides, non structurées |
 | R10 | Liste externe ISO 20022 ExternalStatusReason1Code | ISO 20022 Registration Authority | Liste publiée sur iso20022.org | Codes de rejet hors liste EPC |
 | R11 | Directive (UE) 2015/2366, art. 78 et 83 | Parlement européen et Conseil | 25/11/2015 | Moment de réception, délai D+1 (ADR 0007) |
 | R12 | Code de commerce, art. L123-22 ; Code monétaire et financier, art. L561-12 | République française | — | Conservation dix ans et cinq ans (ADR 0011) |
 | R13 | Calendrier de T2, communiqué du 14/12/2000 | BCE | En vigueur depuis 2002 | Jours ouvrables |
+| R14 | Verification Of Payee Scheme Rulebook (EPC218-23) | EPC | v1.1 du 16/03/2026, en vigueur depuis le 20/09/2026 | Analyse d'impact de la vérification du bénéficiaire |
+| R15 | Vérification du bénéficiaire : guide client-banque, guide « VoP Status Report », brochure | CFONB | v1.0 de 09/2025 pour les guides, v1.1 de 09/2026 pour la brochure | Même analyse : remises de fichiers et compte rendu |
+| R16 | Recommendations for the Matching Processes under the VOP Scheme Rulebook (EPC288-23) | EPC | v2.0 de 11/2026 | Même analyse : comparaison des noms |
+| R17 | Questions-réponses sur la mise en œuvre du règlement (UE) 2024/886 | Commission européenne | Lu le 23/12/2026 | Même analyse : renonciation, lots, virements à date future |
 
 Deux points datés :
 
@@ -388,11 +392,11 @@ Les rapports de tests sont dans `docs/rapports/`, le détail des versions dans l
 
 ## 11. Points ouverts
 
-La version 1.0 prévoyait les cinq premiers travaux. Ils ne sont pas faits. Le sixième, la compilation avec Visual COBOL, a été fait le 23/12/2026 : résultats et écarts dans l'ADR 0002, à refaire à chaque lot.
+La version 1.0 prévoyait les cinq premiers travaux. Du premier, seule l'analyse d'impact est faite ; les quatre autres ne le sont pas. Le sixième, la compilation avec Visual COBOL, a été fait le 23/12/2026 : résultats et écarts dans l'ADR 0002, à refaire à chaque lot.
 
 | Sujet | Situation | Suite |
 | --- | --- | --- |
-| Vérification du bénéficiaire (R7) | Obligatoire depuis le 09/10/2025, absente de la chaîne | Analyse d'impact, à partir du texte du règlement |
+| Vérification du bénéficiaire (R7, R14 à R17) | Obligatoire depuis le 09/10/2025, absente de la chaîne. [Analyse d'impact](analyses/VERIFICATION_BENEFICIAIRE.md) faite : la vérification suit le dépôt de la remise, donc en amont de la chaîne de nuit | Service de vérification dans un périmètre à part ; ici, une règle qui applique les décisions et rejette les virements écartés |
 | Codes ISO hors liste EPC (R10) | Définitions recoupées sur des documents publics, pas lues dans la liste officielle | Relire la liste officielle |
 | Rulebook v1.2 (R1) | Règles lues dans la v1.0 | Relire son annexe IV |
 | Registre IBAN (R5) | Table issue de schwifty, pas confrontée à la publication de SWIFT | Comparer une fois |

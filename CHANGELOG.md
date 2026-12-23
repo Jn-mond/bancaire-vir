@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Documentation
+
+- Analyse d'impact de la vérification du bénéficiaire, à partir du règlement (UE) 2024/886, des réponses de la Commission européenne et des documents de l'EPC et du CFONB : `docs/analyses/VERIFICATION_BENEFICIAIRE.md`.
+- `CONTRIBUER.md` : la règle GitHub des étiquettes `v*` interdit aussi leur création.
+
 ## [0.5.2] - 2026-12-23
 
 Nouveaux noms des composants, et corrections trouvées avec Visual COBOL. Terminer la chaîne en cours, STEP070 compris, avec la version installée, puis installer le JCL et les programmes ensemble : les programmes ont changé de nom. Aucune reprise de données.
