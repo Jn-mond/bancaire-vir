@@ -1,7 +1,7 @@
 # BANCAIRE-VIR - environnement de construction et de test reproductible
 #   docker build -t bancaire-vir .
 #   docker run --rm bancaire-vir            (lance make ci)
-FROM python:3.13-slim-bookworm
+FROM python:3.15-slim-bookworm
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends gnucobol3 make \
